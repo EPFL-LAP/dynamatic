@@ -135,6 +135,26 @@ bool wouldReplaceMemoryControlWithStartDerived(Value oldValue, Value newValue) {
          isDerivedFromFunctionStart(newValue);
 }
 
+bool hasDataReturn(handshake::FuncOp funcOp) {
+  handshake::EndOp endOp = *funcOp.getOps<handshake::EndOp>().begin();
+  return llvm::any_of(endOp->getOperands(), [](Value operand) {
+    return !isa<handshake::ControlType>(operand.getType());
+  });
+}
+
+bool isControlOnly(Value value) {
+  return isa<handshake::ControlType>(value.getType());
+}
+
+bool isControlOnlyResult(Operation *op) {
+  return op->getNumResults() > 0 && isControlOnly(op->getResult(0));
+}
+
+bool isVoidFunctionControlOnlyOp(Operation *op) {
+  auto funcOp = op->getParentOfType<handshake::FuncOp>();
+  return funcOp && !hasDataReturn(funcOp) && isControlOnlyResult(op);
+}
+
 /// Replaces all uses of a value except one exact operand use.
 void replaceAllUsesExceptUse(PatternRewriter &rewriter, Value from, Value to,
                              OpOperand *exceptedUse) {
@@ -565,6 +585,9 @@ struct RemoveBranchMergeIfThenElse
     Value secondBranchData = secondBranchOperand.getDataOperand();
     if (firstBranchData != secondBranchData)
       return failure();
+    
+    if (isVoidFunctionControlOnlyOp(mergeOp))
+      return failure();
 
     Value mergeOutput = mergeOp.getResult();
 
@@ -676,6 +699,9 @@ struct RemoveBranchMuxIfThenElse : public OpRewritePattern<handshake::MuxOp> {
     Value secondBranchData = secondBranchOperand.getDataOperand();
     if (firstBranchData != secondBranchData)
       return failure();
+    
+    if (isVoidFunctionControlOnlyOp(muxOp))
+      return failure();
 
     Value muxOutput = muxOp.getResult();
 
@@ -773,6 +799,10 @@ struct EliminateRedundantLoop : public OpRewritePattern<MuxOrMergeOp> {
             exitingCondBranchOp.getFalseResult(),
             muxOrMergeOperands[outsideInputIdx]))
       return failure();
+    
+    if (isVoidFunctionControlOnlyOp(muxOrMergeOp))
+      return failure();
+
     rewriter.replaceAllUsesWith(exitingCondBranchOp.getFalseResult(),
                                 muxOrMergeOperands[outsideInputIdx]);
 
