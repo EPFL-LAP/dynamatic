@@ -50,6 +50,10 @@ tools = ["dynamatic-opt", "hls-fuzzer", "hls-fuzzer-check-bitwidth",
                    command=f"rm -rf %t; mkdir %t; {config.dynamatic_tools_dir}/export-rtl %s %t {config.dynamatic_src_root}/data/rtl-config-vhdl.json --dynamatic-path {config.dynamatic_src_root} --hdl vhdl"),
          ToolSubst("%translate-llvm-to-std",
                    command=f"{config.llvm_tools_dir}/split-file %s %t; {config.dynamatic_tools_dir}/translate-llvm-to-std %t/test.ll -csource %t/test.c -function-name=test --dynamatic-path {config.dynamatic_src_root}"),
+         ToolSubst("%dynamatic-c-to-mlir",
+                   command=f"rm -rf %t; mkdir %t && cp '%s' '%t' && printf '%%s\\n' 'set-output-dir out' "
+                   f"'set-dynamatic-path {config.dynamatic_src_root}' 'set-src %t/%{{s:stem}}.c' compile "
+                   f"| {config.dynamatic_tools_dir}/dynamatic && cat '%t/out/comp/cf.mlir'"),
          ToolSubst("%dyn-clang-pragmas",
                    command=f"{config.llvm_tools_dir}/clang "
                    f"-fplugin={config.dynamatic_shlib_dir}/DynPragmasPlugin{config.llvm_shlib_ext} "
