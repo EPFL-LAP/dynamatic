@@ -385,6 +385,31 @@ def HandshakeSetUnitImplAttributes : Pass<
   let dependentDialects = ["handshake::HandshakeDialect"];
 }
 
+def HandshakeSetBanbaArch : Pass<
+  "handshake-set-banba-arch",
+  "handshake::FuncOp"
+> {
+  let summary = "Sets the architectural configuration of an LSQ to generate with Banba";
+  let description = [{
+    Sets the architectural configuration of the LSQ of the specified array,
+    overwriting one that is already in the IR.
+    The queue depths of the LSQ operation are updated to match.
+    When deciding which LSQ generator to use,
+    the back-end looks for the presence of an architectural configuration:
+    LSQs with one are generated using Banba.
+  }];
+  let options = [
+    Option<"array", "array", "std::string", "",
+           "Name of the array whose LSQ gets the configuration. "
+           "An internal array has the name of its RAM operation">,
+    Option<"arch", "arch", "std::string", "",
+           "Fields of the `arch` attribute of the banba_config dialect, "
+           "without spaces. Example: sharedQs=true,ldQDepth=8,stQDepth=8">
+  ];
+  let dependentDialects = ["handshake::HandshakeDialect",
+                           "banba_config::BanbaConfigDialect"];
+}
+
 def HandshakeMarkBLIFImpl : Pass<"handshake-mark-blif-impl"> {
   let summary = "Sets the BLIF file path for each Handshake operation.";
   let description = [{

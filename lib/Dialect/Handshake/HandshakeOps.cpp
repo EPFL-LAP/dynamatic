@@ -1418,6 +1418,45 @@ unsigned LSQOp::getMinStoreQueueDepth() {
   return getMinQueueDepth(getGroups(), MemAccessKind::Store);
 }
 
+banba_config::KernelConfigAttr
+LSQOp::buildBanbaKernelConfig(StringRef rtlUnitName) {
+  // Get builder for making array attributes
+  Builder builder(getContext());
+
+  // Get the ports for getting the data and addr widths
+  LSQPorts ports = getPorts();
+
+  // Helper function for converting from ArrayRef to DenseI32ArrayAttr
+  auto toArray = [&](ArrayRef<unsigned> values) {
+    SmallVector<int32_t> converted(values.begin(), values.end());
+    return builder.getDenseI32ArrayAttr(converted);
+  };
+
+  // Helper function for converting from ArrayRef of ArrayRef
+  // to list of DenseI32ArrayAttr
+  auto toArrays = [&](ArrayRef<SmallVector<unsigned>> rows) {
+    SmallVector<DenseI32ArrayAttr> converted;
+    for (ArrayRef<unsigned> row : rows)
+      converted.push_back(toArray(row));
+    return converted;
+  };
+
+  return banba_config::KernelConfigAttr::get(
+      getContext(),
+      /*name=*/rtlUnitName,
+      /*connectsToMC=*/isConnectedToMC(),
+      /*dataWidth=*/ports.dataWidth,
+      /*addrWidth=*/ports.addrWidth,
+      /*numGroups=*/getGroups().size(),
+      /*numLdPorts=*/getLdAddr().size(),
+      /*numStPorts=*/getStAddr().size(),
+      /*numLdsPerGroup=*/toArray(getNumAccessesPerGroup(MemAccessKind::Load)),
+      /*numStsPerGroup=*/toArray(getNumAccessesPerGroup(MemAccessKind::Store)),
+      /*ldOrder=*/toArrays(getNumStoresBeforeLoads()),
+      /*ldPortIdx=*/toArrays(getPortIndicesPerGroup(MemAccessKind::Load)),
+      /*stPortIdx=*/toArrays(getPortIndicesPerGroup(MemAccessKind::Store)));
+}
+
 void LSQOp::build(OpBuilder &odsBuilder, OperationState &odsState, Value memref,
                   Value memStart, ValueRange ctrl, ValueRange ldAddr,
                   ValueRange stAddr, ValueRange stData, Value ctrlEnd,
@@ -1431,7 +1470,7 @@ void LSQOp::build(OpBuilder &odsBuilder, OperationState &odsState, Value memref,
         /*stAddrToMC=*/Type(), /*stDataToMC=*/Type(),
         handshake::ControlType::get(odsBuilder.getContext()), memref, memStart,
         ctrl, ldAddr, stAddr, stData, /*ldDataFromMC=*/Value(), ctrlEnd, groups,
-        loadQueueDepth, storeQueueDepth);
+        loadQueueDepth, storeQueueDepth, /*banbaArchConfig=*/nullptr);
 }
 
 void LSQOp::build(OpBuilder &odsBuilder, OperationState &odsState,
@@ -1450,7 +1489,8 @@ void LSQOp::build(OpBuilder &odsBuilder, OperationState &odsState,
   build(odsBuilder, odsState, ldDataTypes, addrType, addrType, dataType,
         /*ownMemEnd=*/Type(), /*ownMemRef=*/Value(), /*ownMemStart=*/Value(),
         ctrl, ldAddr, stAddr, stData, mcOp.getLsqLdData(),
-        /*ownCtrlEnd=*/Value(), groups, loadQueueDepth, storeQueueDepth);
+        /*ownCtrlEnd=*/Value(), groups, loadQueueDepth, storeQueueDepth,
+        /*banbaArchConfig=*/nullptr);
 }
 
 /// Derives the ports of an LSQ from its operand segments and groups. Fails if
