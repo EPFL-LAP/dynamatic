@@ -1200,7 +1200,8 @@ def LSQOp : Handshake_Op<"lsq", [
                        Optional<ControlType>:$ownCtrlEnd,
                        MemGroupArrayAttr:$groups,
                        UI32Attr:$loadQueueDepth,
-                       UI32Attr:$storeQueueDepth);
+                       UI32Attr:$storeQueueDepth,
+                       UnitAttr:$banba);
   let results = (outs Variadic<ChannelType>:$ldData,
                       Optional<ChannelType>:$ldAddrToMC,
                       Optional<ChannelType>:$stAddrToMC,
