@@ -1,5 +1,6 @@
 #include "BasicCGenerator.h"
 
+#include "AST.h"
 #include "mlir/Support/IndentedOstream.h"
 
 #include "llvm/ADT/ScopeExit.h"
@@ -482,7 +483,7 @@ gen::BasicCGenerator::generateScalarType(
 std::pair<ast::ReturnType, gen::OpaqueContext>
 gen::BasicCGenerator::generateReturnType(OpaqueContext &&context) const {
   // Candidates for return types are all primitive types as well as 'void'.
-  // (i.e., one more than the number of primitive types).
+  // (i.e., one more than thypee number of primitive types).
   std::array<ast::ReturnType, ast::PrimitiveType::ALL_PRIMITIVES.size() + 1>
       candidates;
   llvm::copy(ast::PrimitiveType::ALL_PRIMITIVES, candidates.begin());
@@ -680,6 +681,35 @@ gen::BasicCGenerator::generateIfElseStatement(OpaqueContext &&context) {
       });
 }
 
+std::optional<std::pair<ast::LocalVariableDeclarationStatement, gen::OpaqueContext>>
+gen::BasicCGenerator::generateLocalVariableDeclarationStatement(OpaqueContext &&context) {
+  if (typeSystem.discardLocalVariableDeclarationStatementOpaque(context))
+    return std::nullopt;
+
+  return generateWithDependencies<ast::LocalVariableDeclarationStatement>(
+      std::move(context), typeSystem.getLocalVariableDeclarationStatementTransferFns(),
+      /*data type=*/
+      [&](OpaqueContext &&context) {
+        return generateScalarType(std::move(context));
+      },
+      /*local variable=*/
+      [&](OpaqueContext &&context)
+          -> std::optional<std::pair<std::string, OpaqueContext>> {
+        std::string varName = generateFreshVarName();
+        return std::pair{varName, std::move(context)};
+      },
+      /*initializer=*/
+      [&](OpaqueContext &&context) {
+        return generateExpression(std::move(context));
+      },
+      /*constructor=*/
+      [&](ast::ScalarType &&dataType, std::string &&localVariable, ast::Expression &&initializer) {
+        addVariable(dataType, localVariable);
+        return ast::LocalVariableDeclarationStatement(
+            std::move(dataType), std::move(localVariable), std::move(initializer));
+      });
+}
+
 void gen::BasicCGenerator::initGenerators() {
   expressionGenerators.emplace_back(&BasicCGenerator::generateConstant,
                                     ast::Constant::Tag{});
@@ -716,6 +746,8 @@ void gen::BasicCGenerator::initGenerators() {
       ast::StructuredForStatement::Tag{});
   statementGenerators.emplace_back(&BasicCGenerator::generateIfElseStatement,
                                    ast::IfElseStatement::Tag{});
+  statementGenerators.emplace_back(&BasicCGenerator::generateLocalVariableDeclarationStatement,
+                                   ast::LocalVariableDeclarationStatement::Tag{});                                 
   statementGenerators.emplace_back(
       &BasicCGenerator::generateScalarAssignmentStatement,
       ast::ScalarAssignmentStatement::Tag{});
