@@ -147,6 +147,8 @@ private:
 } // namespace buffer
 } // namespace dynamatic
 
+/// We need to define DenseMapInfo for the {view, unit} pair (stored in Node).
+/// We could use a tuple (pair) but that would greatly decrease readability.
 namespace llvm {
 template <>
 struct DenseMapInfo<dynamatic::buffer::CFDFCView::Node> {
@@ -163,7 +165,6 @@ struct DenseMapInfo<dynamatic::buffer::CFDFCView::Node> {
   static bool isEqual(const Node &lhs, const Node &rhs) { return lhs == rhs; }
 };
 
-/// Walks a CFDFC view, starting from the CFDFC's ghost entry unit.
 template <>
 struct GraphTraits<const dynamatic::buffer::CFDFCView *> {
   using NodeRef = dynamatic::buffer::CFDFCView::Node;
