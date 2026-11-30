@@ -23,25 +23,47 @@ namespace dynamatic {
 namespace buffer {
 
 /// Chooses which data input to ignore for every select unit of a CFDFC whose
-/// two data inputs are channels in the CFDFC. This generalizes the rule of
-/// excluding the select input on the cycle with the most sequential stages:
-/// for a single select, that remains true, and when selects interact,
-/// the MILP chooses to keep the combination of inputs whose slowest cycles are
-/// fastest. Select units that share a condition will keep the same (True/False)
-/// input.
+/// two data inputs are channels in the CFDFC.
+/// We try to adapt the method described in the FPGA20 paper:
+///    "(1) we include into the throughput constraints each Select input channel
+///         that is on a noncyclic path, as this latency will never compromise
+///         throughput;
+///     (2) if the Select has a single input on a cyclic path, we exclude the
+///         corresponding input channel from the throughput constraints; and
+///     (3) if the Select has both inputs on cyclic paths, we exclude the input
+///         channel on the cycle with more sequential stages.""
 ///
-/// Every unit gets a start time, and every channel requires its consumer to
-/// start after its producer's latency. Backedges carry one token, which lets
-/// their consumer start II earlier.
+/// For any given CFDFC:
+///    - We split the CFDFC in SCCs.
+///    - For each SCC, we group the select units by condition (to ensure that
+///    two
+///      select units with the same condition will not get different inputs
+///      excluded, which would be nonsensical)
+///    - For each SCC, we collect all select units' inputs iff both inputs of
+///      the unit are contained in the SCC (we will call these "free inputs").
+///      This covers point (1) from above since an input not being in any SCC
+///      means it is not on a cyclic path, and those will not be considered for
+///      exclusion. It covers point (2) too, as select units that have only one
+///      input in the SCC (i.e., only one input on a cyclci path) will also not
+///      be considered.
+///    - We then build an MILP for the free inputs:
+///      - Each channel (excpet backedges) gets a constraint
+///          start[consumer] ≥ start[producer] + latency[producer]
+///      - Each backedge gets a constraint
+///          tart[consumer] ≥ start[producer] + latency[producer] − II
+///      - Each True/False input of  aselect gets a constraint (bigM is a "large
+///        enough" number, see implementation)
+///          [True]   start[select] ≥ start[producer] + latency[producer] −
+///                     bigM · (1 − keepTrue)
+///          [False]  start[select] ≥ start[producer] + latency[producer] −
+///                     bigM · keepTrue
+///      - We then set the objective (to be minimized) to (smallM is a "small
+///        enough" number, see implementation)
+///          II  +  smallM · (number of groups that ignore their true input)
 ///
-/// Cycles never leave their strongly connected component (SCC), so only
-/// channels inside an SCC are modeled, and only SCCs containing a select input
-/// that can be ignored, since the II of the others does not depend on the
-/// choice. Each such SCC gets its own II, so that a slower cycle does not hide
-/// the choices in a faster one. The objective minimizes the sum of these IIs
-/// and, with a much smaller weight, the number of groups that ignore their
-/// true inputs (the legacy implementation ignored false inputs by default, in
-/// case of a "tie" we preserve this behavior).
+///      This will effectively minimize II, excluding all those inputs that lie
+///      on a cycle with a higher II (corresponding to "the cycle with more
+///      sequential stages").
 ///
 /// The result is the list of channels to remove from the (original) CFDFC.
 class SelectInputMILP : public MILP<SmallVector<Value>> {
