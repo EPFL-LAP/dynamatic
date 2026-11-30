@@ -705,6 +705,7 @@ gen::BasicCGenerator::generateLocalVariableDeclarationStatement(OpaqueContext &&
       /*constructor=*/
       [&](ast::ScalarType &&dataType, std::string &&localVariable, ast::Expression &&initializer) {
         addVariable(dataType, localVariable);
+        initializer = safeCastAsNeeded(dataType, std::move(initializer));
         return ast::LocalVariableDeclarationStatement(
             std::move(dataType), std::move(localVariable), std::move(initializer));
       });
@@ -784,6 +785,7 @@ gen::BasicCGenerator::generateFunction(llvm::StringRef functionName) {
           },
           /*statement list=*/
           [&](OpaqueContext &&context) {
+            auto scopeExit = pushNewScope();
             return generateStatementList(std::move(context));
           },
           /*return statement=*/
