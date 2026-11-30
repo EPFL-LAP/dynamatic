@@ -547,6 +547,7 @@ fi
 
 # Make the scripts used by the frontend executable
 chmod +x tools/dynamatic/scripts/compile.sh
+chmod +x tools/dynamatic/scripts/rerun-handshake-to-hw.sh
 chmod +x tools/dynamatic/scripts/write-hdl.sh
 chmod +x tools/dynamatic/scripts/simulate.sh
 chmod +x tools/dynamatic/scripts/synthesize.sh
