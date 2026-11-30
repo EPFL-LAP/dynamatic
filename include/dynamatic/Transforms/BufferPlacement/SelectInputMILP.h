@@ -58,7 +58,7 @@ namespace buffer {
 ///          [False]  start[select] ≥ start[producer] + latency[producer] −
 ///                     bigM · keepTrue
 ///      - We then set the objective (to be minimized) to (smallM is a "small
-///        enough" number, see implementation)
+///        enough" number, see implementation):
 ///          II  +  smallM · (number of groups that ignore their true input)
 ///
 ///      This will effectively minimize II, excluding all those inputs that lie
