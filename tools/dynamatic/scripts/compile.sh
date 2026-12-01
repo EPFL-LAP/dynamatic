@@ -27,6 +27,7 @@ ENABLE_DUPLICATION=${17:-0}
 CALCULATE_PATH_DELAYS=${18}
 INSTRUMENT_II=${19}
 USE_LSQ_SIZING=${20:-0}
+USE_BANBA_LSQS=${21:-0}
 
 LLVM=$DYNAMATIC_DIR/llvm-project
 DYNAMATIC_BINS=$DYNAMATIC_DIR/bin
@@ -65,7 +66,7 @@ F_HANDSHAKE_TRANSFORMED="$COMP_DIR/handshake_transformed.mlir"
 F_HANDSHAKE_SPECULATION="$COMP_DIR/handshake_speculation.mlir"
 F_HANDSHAKE_BUFFERED="$COMP_DIR/handshake_buffered.mlir"
 F_HANDSHAKE_EXPORT="$COMP_DIR/handshake_export.mlir"
-F_HANDSHAKE_RIGIDIFIED="$COMP_DIR/handshake_rigidified.mlir"
+F_HANDSHAKE_PRE_RIGIDIFICATION="$COMP_DIR/handshake_pre_rigidification.mlir"
 F_HANDSHAKE_SQ="$COMP_DIR/handshake_sq.mlir"
 F_HW="$COMP_DIR/hw.mlir"
 F_FREQUENCIES="$COMP_DIR/frequencies.csv"
@@ -461,8 +462,15 @@ else
   cd - > /dev/null
 fi
 
-# speculation (post-buffer): 
-# add extra buffer slots to cover the commit unit weirdness 
+# Banba: mark the LSQs so that the backend generates them with Banba
+BANBA_PASS=""
+if [[ $USE_BANBA_LSQS -ne 0 ]]; then
+  BANBA_PASS="--handshake-use-banba-lsqs"
+  echo_info "Set to generate the LSQs with Banba."
+fi
+
+# speculation (post-buffer):
+# add extra buffer slots to cover the commit unit weirdness
 # materialize and then
 # canonicalize
 "$DYNAMATIC_OPT_BIN" "$F_HANDSHAKE_BUFFERED" \
@@ -470,6 +478,7 @@ fi
   --handshake-materialize \
   --handshake-canonicalize \
   --handshake-hoist-ext-instances \
+  ${BANBA_PASS:+"$BANBA_PASS"} \
   > "$F_HANDSHAKE_EXPORT"
 exit_on_fail "Failed to generate handshake_export" "Generated handshake_export"
 
@@ -481,18 +490,14 @@ LOWER_TO_HW_PASS="--lower-handshake-to-hw=instrument-ii=${INSTRUMENT_II:-0}"
 
 if [[ $USE_RIGIDIFICATION -ne 0 ]]; then
   # rigidification
-  bash "$RIGIDIFICATION_SH" "$DYNAMATIC_DIR" "$OUTPUT_DIR" "$KERNEL_NAME" "$F_HANDSHAKE_EXPORT" "$F_HANDSHAKE_RIGIDIFIED" "$USE_K_INDUCTION"
+  mv "$F_HANDSHAKE_EXPORT" "$F_HANDSHAKE_PRE_RIGIDIFICATION"
+  bash "$RIGIDIFICATION_SH" "$DYNAMATIC_DIR" "$OUTPUT_DIR" "$KERNEL_NAME" "$F_HANDSHAKE_PRE_RIGIDIFICATION" "$F_HANDSHAKE_EXPORT" "$USE_K_INDUCTION"
   exit_on_fail "Failed to rigidify" "Rigidification completed"
-
-  # handshake level -> hw level
-  "$DYNAMATIC_OPT_BIN" "$F_HANDSHAKE_RIGIDIFIED" $LOWER_TO_HW_PASS \
-    > "$F_HW"
-  exit_on_fail "Failed to lower to HW" "Lowered to HW"
-else
-  # handshake level -> hw level
-  "$DYNAMATIC_OPT_BIN" "$F_HANDSHAKE_EXPORT" $LOWER_TO_HW_PASS \
-    > "$F_HW"
-  exit_on_fail "Failed to lower to HW" "Lowered to HW"
 fi
+
+# handshake level -> hw level
+"$DYNAMATIC_OPT_BIN" "$F_HANDSHAKE_EXPORT" $LOWER_TO_HW_PASS \
+  > "$F_HW"
+exit_on_fail "Failed to lower to HW" "Lowered to HW"
 
 echo_info "Compilation succeeded"
