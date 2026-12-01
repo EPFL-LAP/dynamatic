@@ -117,6 +117,12 @@ include_directories(${DYNAMATIC_BIN_INCLUDE_DIR})
 include_directories(${DYNAMATIC_EXPERIMENTAL_DIR}/include)
 include_directories(${DYNAMATIC_BINARY_DIR}/experimental/include)
 
+# Dynamatic's handshake dialect uses the config attribute
+# from Banba's config dialect
+set(BANBA_CONFIG_DIR tools/backend/lsq-generator-banba/config)
+include_directories(${DYNAMATIC_SOURCE_DIR}/${BANBA_CONFIG_DIR})
+include_directories(${DYNAMATIC_BINARY_DIR}/${BANBA_CONFIG_DIR})
+
 add_custom_target(dynamatic-headers)
 set_target_properties(dynamatic-headers PROPERTIES FOLDER "Misc")
 
@@ -319,6 +325,8 @@ FetchContent_MakeAvailable(json)
 # Directory setup
 #-------------------------------------------------------------------------------
 
+# Banba's config dialect is built first, as the Handshake dialect depends on it
+add_subdirectory(${DYNAMATIC_SOURCE_DIR}/${BANBA_CONFIG_DIR})
 add_subdirectory(${DYNAMATIC_INCLUDE_DIR}/dynamatic)
 add_subdirectory(${DYNAMATIC_SOURCE_DIR}/test)
 
