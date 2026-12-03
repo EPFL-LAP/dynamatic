@@ -5,6 +5,7 @@
 #include "CounterTypeSystem.h"
 #include "Randomly.h"
 #include "TypeSystem.h"
+#include "hls-fuzzer/AST.h"
 #include <cstddef>
 
 namespace dynamatic::gen {
@@ -69,7 +70,12 @@ public:
 
   static bool discardIfElseStatement(const DepthTypingContext &context) {
     // The if clause is required to contain at least 1 statement
-    return statementsLeft(context) < 3;
+    return statementsLeft(context) < 2;
+  }
+
+  static bool discardLocalVariableDeclarationStatement(const DepthTypingContext &context) {
+    // A new local variable should only be declared if there are statements left to make use of it.
+    return statementsLeft(context) < 2;
   }
 
   bool discardBinaryExpression(ast::BinaryExpression::Op,
@@ -275,8 +281,6 @@ public:
                    const ast::StatementList &) {
               // Give the else-clause some budget for the number of
               // statements it should generate.
-              // TODO: currently else branch has at least one statement, make 0
-              // possible
               context.totalNumberOfStatements =
                   ifClause.totalNumberOfStatements;
               context.statementBudget = drawNestedBudget(context);
@@ -291,6 +295,22 @@ public:
               // is how many statements they generated.
               context.totalNumberOfStatements =
                   elseClause.totalNumberOfStatements;
+              return context;
+            }),
+    };
+  }
+
+TransferFnArray<ast::LocalVariableDeclarationStatement>
+  getLocalVariableDeclarationStatementTransferFns() override {
+    return {
+        /*data type=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
+        /*local variable=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
+        /*initializer=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
+        /*output=*/
+        OutputTransferFn<ast::LocalVariableDeclarationStatement, INPUT_DEPENDENCY>(
+            [](const ast::LocalVariableDeclarationStatement &, DepthTypingContext context) {
+              // The declaration counts towards the statement limit.
+              ++context.totalNumberOfStatements;
               return context;
             }),
     };

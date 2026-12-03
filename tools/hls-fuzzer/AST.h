@@ -586,10 +586,11 @@ operator<<(llvm::raw_ostream &os,
 
 class StructuredForStatement;
 class IfElseStatement;
+class LocalVariableDeclarationStatement;
 
 class Statement {
   using Variant = std::variant<ArrayAssignmentStatement, StructuredForStatement,
-                               IfElseStatement, ScalarAssignmentStatement>;
+                               IfElseStatement, LocalVariableDeclarationStatement, ScalarAssignmentStatement>;
 
 public:
   Statement() = default;
@@ -736,6 +737,40 @@ private:
 
 llvm::raw_ostream &operator<<(llvm::raw_ostream &os,
                               const IfElseStatement &ifElse);
+
+/// ASTNode representing a local variable declaration statement.                              
+class LocalVariableDeclarationStatement {
+public:
+  LocalVariableDeclarationStatement(ScalarType dataType, std::string name, Expression initializer)
+      : dataType(std::move(dataType)),
+        name(std::move(name)), initializer(std::move(initializer)) {}
+
+  /// Returns the type of the local variable.
+  ScalarType getDataType() const { return dataType; }      
+
+  /// Returns the name of the local variable.
+  llvm::StringRef getName() const { return name; }
+
+  /// Returns the initializer expression.
+  const Expression &getInitializer() const { return initializer; }
+
+  struct Tag {
+    friend bool operator<(const Tag &, const Tag &) { return false; }
+  };
+
+  using SubElements = std::tuple<ScalarType, std::string, Expression>;
+  constexpr static std::size_t TYPE = 0;
+  constexpr static std::size_t NAME = 1;
+  constexpr static std::size_t INITIALIZER = 2;
+
+private:
+  ScalarType dataType;
+  std::string name;
+  Expression initializer;
+};
+
+llvm::raw_ostream &operator<<(llvm::raw_ostream &os,
+                              const LocalVariableDeclarationStatement &localVariable);
 
 /// AST-Node representing a scalar function parameter in C.
 class ScalarParameter {
