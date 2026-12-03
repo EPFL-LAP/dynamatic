@@ -122,7 +122,7 @@ llvm::raw_ostream &ast::operator<<(llvm::raw_ostream &os,
 llvm::raw_ostream &ast::operator<<(llvm::raw_ostream &os,
                                    const LocalVariableDeclarationStatement &localVariable) {
   os << localVariable.getDataType() << " " << localVariable.getName() << " = "
-     << localVariable.getInitializer() << ";\n";
+     << localVariable.getInitializer() << ";";
   return os;
 }
 
