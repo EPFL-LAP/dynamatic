@@ -123,10 +123,6 @@ gen::BasicCGenerator::generateBinaryExpression(ast::BinaryExpression::Op op,
           // If the left-hand side is a signed integer, make sure the value is
           // at least 0. Performing a left-shift on a negative value in C is
           // undefined behavior.
-          //
-          // The zero is signed: against an unsigned one the comparison would be
-          // unsigned and never hold, and the shifted value would always be the
-          // constant.
           if (op == ast::BinaryExpression::ShiftLeft && datatype.isSigned())
             lhs = generateMaxExpression(std::move(lhs),
                                         ast::Constant{static_cast<int32_t>(0)});
