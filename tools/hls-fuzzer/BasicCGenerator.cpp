@@ -124,8 +124,8 @@ gen::BasicCGenerator::generateBinaryExpression(ast::BinaryExpression::Op op,
           // at least 0. Performing a left-shift on a negative value in C is
           // undefined behavior.
           if (op == ast::BinaryExpression::ShiftLeft && datatype.isSigned())
-            lhs = generateMinExpression(
-                std::move(lhs), ast::Constant{static_cast<uint32_t>(0)});
+            lhs = generateMaxExpression(std::move(lhs),
+                                        ast::Constant{static_cast<int32_t>(0)});
           return ast::BinaryExpression{std::move(lhs), op, std::move(rhs)};
         }
         case ast::BinaryExpression::Plus:
