@@ -172,22 +172,33 @@ public:
     // os << "vdel -all" << endl;
     os << "vlib work\n";
     os << "vmap work work\n";
-    os << "project new . simulation work modelsim.ini 0\n";
-    os << "project open simulation\n";
+    if (filelistVerilog.empty() && fileListSystemVerilog.empty()) {
+      // A design in VHDL only is compiled by one call of the compiler, which
+      // orders the files itself. A project runs the compiler once per file
+      // and again for every file compiled before its dependencies, which
+      // takes minutes for a design of a few hundred files.
+      os << "vcom -work work -2008 -explicit -autoorder";
+      for (auto &it : filelistVhdl)
+        os << " " << it;
+      os << "\n";
+    } else {
+      os << "project new . simulation work modelsim.ini 0\n";
+      os << "project open simulation\n";
 
-    // We use the same VHDL TB for simulating both the VHDL and Verilog designs
-    // in ModelSim.
-    for (auto &it : filelistVhdl)
-      os << "project addfile " << it << "\n";
+      // We use the same VHDL TB for simulating both the VHDL and Verilog
+      // designs in ModelSim.
+      for (auto &it : filelistVhdl)
+        os << "project addfile " << it << "\n";
 
-    for (auto &it : filelistVerilog)
-      os << "project addfile " << it << "\n";
+      for (auto &it : filelistVerilog)
+        os << "project addfile " << it << "\n";
 
-    for (auto &it : fileListSystemVerilog)
-      os << "project addfile " << it << "\n";
+      for (auto &it : fileListSystemVerilog)
+        os << "project addfile " << it << "\n";
 
-    os << "project calculateorder\n";
-    os << "project compileall\n";
+      os << "project calculateorder\n";
+      os << "project compileall\n";
+    }
     if (ctx->useVivadoFPU()) {
       os << "eval vsim tb work.glbl\n";
     } else {
