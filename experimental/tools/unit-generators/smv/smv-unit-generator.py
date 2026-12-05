@@ -25,6 +25,7 @@ import generators.arith.absf as absf
 import generators.arith.addf as addf
 import generators.arith.addi as addi
 import generators.arith.andi as andi
+import generators.arith.bitreverse as bitreverse
 import generators.arith.cmpi as cmpi
 import generators.arith.cmpf as cmpf
 import generators.arith.divf as divf
@@ -100,6 +101,8 @@ def generate_code(name, mod_type, parameters):
             return addi.generate_addi(name, parameters)
         case "andi":
             return andi.generate_andi(name, parameters)
+        case "bitreverse":
+            return bitreverse.generate_bitreverse(name, parameters)
         case "cmpi":
             return cmpi.generate_cmpi(name, parameters)
         case "cmpf":

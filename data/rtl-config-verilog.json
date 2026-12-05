@@ -429,6 +429,14 @@
     "hdl": "verilog"
   },
   {
+    "name": "handshake.bitreverse",
+    "parameters": [
+      { "name": "DATA_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 }
+    ],
+    "generic": "$DYNAMATIC/data/verilog/arith/bitreverse.v",
+    "hdl": "verilog"
+  },
+  {
     "name": "handshake.extf",
     "parameters": [
       { "name": "INPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
