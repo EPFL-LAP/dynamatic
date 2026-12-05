@@ -184,6 +184,10 @@ sed -i "s/^target triple = .*$//g" "$F_CLANG"
 # - adce: unlike dce, also removes dead phis and branches only feeding dead
 # code, for the same reason.
 #
+# NOTE: loop-idiom must not turn loops into memset or memcpy/memmove calls: the
+# memory dependency analysis does not handle them, and a loop with one store
+# gives a smaller circuit than one store per element.
+#
 # NOTE: the optnone attribute sliently disables all the optimization in the
 # passes; Check out the complete list: https://llvm.org/docs/Passes.html
 #
@@ -193,6 +197,7 @@ sed -i "s/^target triple = .*$//g" "$F_CLANG"
 # ------------------------------------------------------------------------------
 
 $LLVM_OPT -S \
+  -disable-loop-idiom-memset -disable-loop-idiom-memcpy \
   -passes="inline,mem2reg,consthoist,instcombine<max-iterations=1000>,gvn,function(loop-mssa(licm<no-allowspeculation>)),function(loop(loop-idiom,indvars,loop-deletion)),simplifycfg,loop-rotate,simplifycfg,sink,lower-switch,simplifycfg,instsimplify,simplifycfg,adce" \
   "$F_CLANG" \
   > "$F_CLANG_OPTIMIZED"
