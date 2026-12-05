@@ -42,6 +42,6 @@ llvm_config.with_environment("PATH", config.llvm_tools_dir, append_path=True)
 
 tool_dirs = [config.dynamatic_tools_dir,
              config.mlir_tools_dir, config.llvm_tools_dir]
-tools = ["dynamatic-opt"]
+tools = ["dynamatic-opt", "exp-frequency-profiler"]
 
 llvm_config.add_tool_substitutions(tools, tool_dirs)
