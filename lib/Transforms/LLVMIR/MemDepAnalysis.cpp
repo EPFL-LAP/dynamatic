@@ -48,8 +48,10 @@
 #include "llvm/Analysis/RegionInfo.h"
 #include "llvm/Analysis/ScalarEvolution.h"
 #include "llvm/IR/Dominators.h"
+#include "llvm/IR/InstIterator.h"
 #include "llvm/IR/Instruction.h"
 #include "llvm/IR/Instructions.h"
+#include "llvm/IR/IntrinsicInst.h"
 #include <deque>
 #include <stdlib.h>
 #include <utility>
@@ -1263,6 +1265,21 @@ PreservedAnalyses MemDepAnalysisPass::runPollyBasedInLegacyDynamatic(
 
 PreservedAnalyses MemDepAnalysisPass::run(Function &llvmFunction,
                                           FunctionAnalysisManager &fam) {
+  // The analysis only computes the dependencies of loads and stores. A memory
+  // intrinsic (memset, memcpy, or memmove) accesses memory as well, so the
+  // accesses that depend on it would silently miss a dependency. The test bench
+  // ("main") is not synthesized, and clang initializes its arrays with memory
+  // intrinsics.
+  if (llvmFunction.getName() != "main") {
+    for (Instruction &inst : instructions(llvmFunction)) {
+      if (isa<MemIntrinsic>(inst)) {
+        llvm::errs() << "Unsupported instruction in function '"
+                     << llvmFunction.getName() << "': " << inst << "\n";
+        llvm::report_fatal_error(
+            "memory dependency analysis does not support memory intrinsics");
+      }
+    }
+  }
 
   if (useDependenceAnalysis) {
     return this->runDependenceAnalysisBased(llvmFunction, fam);
