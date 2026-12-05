@@ -13,6 +13,7 @@
 
 #include "experimental/Support/StdProfiler.h"
 #include "mlir/IR/Dominance.h"
+#include "llvm/ADT/SetVector.h"
 
 #include <fstream>
 
@@ -89,11 +90,15 @@ void StdProfiler::writeCSV(mlir::raw_indented_ostream &os) {
 
   // Assign a frequency of 0 to block transitions that never occured in the
   // input data
-  for (auto &block : funcOp.getBody())
-    for (auto *succ : block.getSuccessors())
+  for (auto &block : funcOp.getBody()) {
+    // The set eliminates the duplicates from parallel edges.
+    llvm::SmallSetVector<Block *, 2> distinctSuccessors(block.succ_begin(),
+                                                        block.succ_end());
+    for (auto *succ : distinctSuccessors)
       if (!transitions.contains(std::make_pair(&block, succ)))
         os << getCSVTransitionString(blockIDs[&block], blockIDs[succ], 0,
                                      domInfo.dominates(succ, &block));
+  }
 }
 
 LogicalResult StdProfiler::readCSV(std::string &filename,
