@@ -517,6 +517,7 @@ LogicalResult CfToHandshakeTranslator::translateOp(Operation *op) {
       .Case<arith::ExtFOp>([&](auto op) { return translateOneToOne<handshake::ExtFOp>(op); })
       .Case<math::AbsFOp>([&](auto op) { return translateOneToOne<handshake::AbsFOp>(op); })
       .Case<math::AbsIOp>([&](auto op) { return translateOneToOne<handshake::AbsIOp>(op); })
+      .Case<LLVM::BitReverseOp>([&](auto op) { return translateOneToOne<handshake::BitReverseOp>(op); })
       .Default([&](Operation *op) { return translateGeneric(op); });
   // clang-format on
 }

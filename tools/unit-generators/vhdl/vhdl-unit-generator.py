@@ -75,6 +75,7 @@ if __name__ == "__main__":
     generators = Generators()
     generators.add("handshake", "absf")
     generators.add("handshake", "absi")
+    generators.add("handshake", "bitreverse")
     generators.add("handshake", "addf")
     generators.add("handshake", "addi")
     generators.add("handshake", "andi")

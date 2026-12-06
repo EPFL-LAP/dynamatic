@@ -791,4 +791,17 @@ def Handshake_AbsIOp : Handshake_Arith_IToICastOp<"absi", [
   let hasVerifier = 0;
 }
 
+def Handshake_BitReverseOp : Handshake_Arith_IToICastOp<"bitreverse", [
+  SimpleNamedIO
+]> {
+  let summary = "integer bit-reversal operation";
+  let description = [{
+    Reverses the order of the bits of its operand: bit `i` of the result is
+    bit `width - 1 - i` of the operand. The operand and the result have the
+    same width.
+  }];
+  let hasFolder = 0;
+  let hasVerifier = 0;
+}
+
 #endif // DYNAMATIC_DIALECT_HANDSHAKE_HANDSHAKE_ARTIH_OPS_TD

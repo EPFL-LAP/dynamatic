@@ -158,6 +158,11 @@
     "hdl": "smv"
   },
   {
+    "name": "handshake.bitreverse",
+    "generator": "python $DYNAMATIC/experimental/tools/unit-generators/smv/smv-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.smv -t bitreverse --abstract-data -p latency=0 bitwidth=$BITWIDTH",
+    "hdl": "smv"
+  },
+  {
     "name": "handshake.cmpi",
    "parameters": [
     {"name": "PREDICATE", "type": "string"}

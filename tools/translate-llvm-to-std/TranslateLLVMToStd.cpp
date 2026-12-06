@@ -1075,11 +1075,14 @@ void TranslateLLVMToStd::translateCallInst(llvm::CallInst *callInst) {
     // An assume op can be simply dropped. It does not have any semantics
     // besides causing undefined behavior.
   } else if (calledFunc->getIntrinsicID() == Intrinsic::bitreverse) {
-    if (!callInst->getType()->isIntegerTy(1))
-      llvm::report_fatal_error("Non i1 '@llvm.bitreverse' unimplemented");
-
     mlir::Value operand = valueMap[callInst->getArgOperand(0)];
-    valueMap[callInst] = operand;
+    if (callInst->getType()->isIntegerTy(1)) {
+      // Reversing a single bit does nothing
+      valueMap[callInst] = operand;
+    } else {
+      naiveTranslation<LLVM::BitReverseOp>(
+          getMLIRType(callInst->getType(), ctx), {operand}, callInst);
+    }
   } else {
     llvm::report_fatal_error(
         "Not implemented llvm intrinsic function handling!");
