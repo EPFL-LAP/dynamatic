@@ -943,6 +943,12 @@ public:
   virtual TransferFnArray<ast::IfElseStatement>
   getIfElseStatementTransferFns() = 0;
 
+  virtual bool
+  discardLocalVariableDeclarationStatementOpaque(const OpaqueContext &context) = 0;
+
+  virtual TransferFnArray<ast::LocalVariableDeclarationStatement>
+  getLocalVariableDeclarationStatementTransferFns() = 0;
+
   using ExpressionKey =
       std::variant<ast::Constant::Tag, ast::CastExpression::Tag,
                    ast::Variable::Tag, ast::ArrayReadExpression::Tag,
@@ -959,6 +965,7 @@ public:
 
   using StatementKey =
       std::variant<ast::StructuredForStatement::Tag, ast::IfElseStatement::Tag,
+                   ast::LocalVariableDeclarationStatement::Tag,
                    ast::ArrayAssignmentStatement::Tag,
                    ast::ScalarAssignmentStatement::Tag>;
 
@@ -1387,6 +1394,20 @@ public:
     };
   }
 
+  static bool discardLocalVariableDeclarationStatement(const TypingContext &) {
+    return false;
+  }
+
+  TransferFnArray<ast::LocalVariableDeclarationStatement>
+  getLocalVariableDeclarationStatementTransferFns() override {
+    return {
+        /*data type=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
+        /*local variable=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
+        /*initializer=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
+        /*output=*/copyInputToOutput<ast::LocalVariableDeclarationStatement>(),
+    };
+  }
+
   static ProbabilityTable<ExpressionKey>
   getExpressionProbabilityTable(const TypingContext &) {
     return {};
@@ -1496,6 +1517,10 @@ public:
     return self().discardIfElseStatement(context.cast<TypingContext>());
   }
 
+  bool discardLocalVariableDeclarationStatementOpaque(const OpaqueContext &context) final {
+    return self().discardLocalVariableDeclarationStatement(context.cast<TypingContext>());
+  }
+
   ProbabilityTable<ExpressionKey>
   getExpressionProbabilityTableOpaque(const OpaqueContext &context) final {
     return self().getExpressionProbabilityTable(context.cast<TypingContext>());
@@ -1586,6 +1611,9 @@ public:
           std::forward<Args>(args)...);
     else if constexpr (std::is_same_v<ASTNode, ast::IfElseStatement>)
       return target.Target::getIfElseStatementTransferFns(
+          std::forward<Args>(args)...);
+    else if constexpr (std::is_same_v<ASTNode, ast::LocalVariableDeclarationStatement>)
+      return target.Target::getLocalVariableDeclarationStatementTransferFns(
           std::forward<Args>(args)...);
     else {
       static_assert(sizeof(ASTNode) == 0,
@@ -1680,6 +1708,9 @@ public:
     else if constexpr (std::is_same_v<ASTNode, ast::IfElseStatement>)
       return target.Target::discardIfElseStatement(context,
                                                    std::forward<Args>(args)...);
+    else if constexpr (std::is_same_v<ASTNode, ast::LocalVariableDeclarationStatement>)
+      return target.Target::discardLocalVariableDeclarationStatement(
+          context, std::forward<Args>(args)...);                                               
     else {
       static_assert(sizeof(ASTNode) == 0,
                     "'ASTNode' is not a non-terminal that can be discarded");

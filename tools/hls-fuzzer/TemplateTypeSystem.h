@@ -2,6 +2,7 @@
 #define DYNAMATIC_HLS_FUZZER_TEMPLATE_TYPE_SYSTEM
 
 #include "TypeSystem.h"
+#include "hls-fuzzer/AST.h"
 
 namespace dynamatic::gen {
 
@@ -175,6 +176,11 @@ public:
     return transferFns<ast::IfElseStatement>();
   }
 
+  TransferFnArray<ast::LocalVariableDeclarationStatement>
+  getLocalVariableDeclarationStatementTransferFns() override {
+    return transferFns<ast::LocalVariableDeclarationStatement>();
+  }
+
   bool discardScalarType(const ast::ScalarType &scalarType,
                          const TypingContext &context) {
     return terminal(scalarType, context);
@@ -265,6 +271,10 @@ public:
 
   bool discardIfElseStatement(const TypingContext &context) {
     return nonTerminal<ast::IfElseStatement>(context);
+  }
+
+  bool discardLocalVariableDeclarationStatement(const TypingContext &context) {
+    return nonTerminal<ast::LocalVariableDeclarationStatement>(context);
   }
 
   ProbabilityTable<AbstractTypeSystem::ExpressionKey>
