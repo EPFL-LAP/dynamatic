@@ -30,23 +30,21 @@ Dynamatic uses flopoco by default.
 
 ### Important: Using Vivado's Floating Point Units
 
-Vivado's floating point units are **proprietary**. Therefore, we need to compile the modelsim simulation library using Vivado, and point Dynamatic to the location of the simulation library and the installation path of Vivado.
+Vivado's floating point units are **proprietary**: Dynamatic does not ship them. They must be generated once with your own Vivado installation, and Dynamatic must be given the installation path of Vivado.
 
-#### Compiling Simulation Library for ModelSim
+#### Generating the Vivado IP Cores
 
-To use the floating point units provided by Vivado, we need to compile them using Vivado. In Vivado, select Tools -> Compile simulation libraries -> ModelSim simulator, and set the path to where your ModelSim is (see the screenshot below).
+Run the following script once, with the path of your Vivado installation (the directory that holds `settings64.sh`), before using the Vivado floating point units. The commands of ModelSim/Questa (`vlib`, `vmap`, `vcom`, and `vlog`) must be in the path:
 
-<img alt="Compile ModelSim simulation library for Vivado floating point IPs" src="./Figures/FloatingPointUnits/compile-modelsim-lib.png" width="300" />
+```
+tools/backend/vivado-ip/generate-ip-cores.sh /path/to/vivado/Vivado/2024.2
+```
 
-Please refer to [this link](https://adaptivesupport.amd.com/s/question/0D52E00007G0iKDSAZ/simulating-on-modelsim-with-vivado?language=en_US) for more information on how to compile the simulation library for ModelSim.
+This step is **required**: without it, circuits with Vivado floating point units cannot be simulated. The script generates the IP cores with Vivado and compiles their simulation libraries with ModelSim. It writes the simulation libraries of the IP cores and of the Xilinx primitives to `build/vivado-ip/modelsim-lib`, which the simulation loads.
 
+Run the script again after changing the version of Vivado or of ModelSim. The script was tested with Vivado 2024.2 and 2025.2, and ModelSim 10.7b.
 
-Make sure that you have **compatible versions** of Vivado and ModelSim. The following link contains a list of compatible versions:
-https://www.xilinx.com/support/answers/68324.html
-
-
-
-Once the user has downloaded the Vivado IPs, the user has to update the path of these libraries for modelsim simulation by updating the path `/opt/modelsim_lib/` in this [modelsim.ini](https://github.com/EPFL-LAP/dynamatic/blob/main/tools/hls-verifier/resources/modelsim.ini).
+The simulation libraries are encrypted, so only the simulators that Vivado supports can simulate them (e.g., ModelSim/Questa). Verilator and GHDL cannot.
 
 #### Important: Extra setup for Vivado
 
@@ -55,8 +53,8 @@ Additionally, the user has to provide the path to the Vivado installation folder
 ```
 set-dynamatic-path .
 # Installation path of Vivado
-set-vivado-path /path/to/vivado/Vivado/2019.1
-set-fp-units-generator flopoco
+set-vivado-path /path/to/vivado/Vivado/2024.2
+set-fp-units-generator vivado
 set-src integration-test/fir/fir.c
 compile
 write-hdl

@@ -27,8 +27,8 @@ F_TIMING_PR="$SYNTH_DIR/timing_post_pr.rpt"
 # Shortcuts
 HDL_DIR="$OUTPUT_DIR/hdl"
 
-# Resources directory
-RESOURCE_DIR="$DYNAMATIC_DIR/tools/backend/synth-resources"
+# Directory of the tcl scripts that create the Vivado IP cores
+RESOURCE_DIR="$DYNAMATIC_DIR/tools/backend/vivado-ip/ip-cores"
 
 # ============================================================================ #
 # Synthesis flow
