@@ -54,9 +54,15 @@ cp "$DYNAMATIC_DIR/include/dynamatic/Integration.h" "$DYN_INCLUDE_DIR"
 cp "$HDL_DIR/"*.vhd "$COSIM_HDL_SRC_DIR" 2> /dev/null
 cp "$HDL_DIR/"*.v "$COSIM_HDL_SRC_DIR" 2> /dev/null
 
+# Simulation libraries of the Vivado IP cores, which
+# tools/backend/vivado-ip/generate-ip-cores.sh compiles
+VIVADO_SIM_LIB_DIR="$DYNAMATIC_DIR/build/vivado-ip/modelsim-lib"
 if [ "$VIVADO_FPU" = "true" ]; then
   # Copy the glbl.v file if Vivado is used for FPU support
   cp "$VIVADO_PATH/data/verilog/src/glbl.v" "$COSIM_HDL_SRC_DIR/glbl.v" 
+  [ -d "$VIVADO_SIM_LIB_DIR" ]
+  exit_on_fail "The Vivado IP cores are not generated, run \
+tools/backend/vivado-ip/generate-ip-cores.sh <path of Vivado> first"
 fi
 
 # Copy sources to dedicated folder
@@ -101,6 +107,7 @@ if [ "$VIVADO_FPU" = "true" ]; then
   --simulator="$SIMULATOR_NAME" \
   --hdl="$HDL_TYPE" \
   --vivado-fpu \
+  --vivado-sim-lib-dir="$VIVADO_SIM_LIB_DIR" \
   --timeout="$TIMEOUT" \
   > "../report.txt" 2>&1
 else

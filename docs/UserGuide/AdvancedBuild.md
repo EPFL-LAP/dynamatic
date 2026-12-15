@@ -6,6 +6,7 @@
 4. [Interactive Visualizer](#4-interactive-dataflow-circuit-visualizer)
 5. [Enabling XLS Integration](#5-enabling-the-xls-integration)
 6. [Modelsim/Questa sim installation](#6-modelsimquesta-installation)
+7. [Vivado floating-point IP cores](#7-vivado-floating-point-ip-cores)
 
 > [!NOTE]
 > This document contains advanced build instructions targeted at users who would like to modify Dynamatic's build process and/or use the interactive dataflow circuit visualizer. For basic setup instructions, see the [installation](../GettingStarted/InstallDynamatic.md) page.
@@ -282,3 +283,25 @@ export SALT_LICENSE_SERVER=/path/to/license/file # looks like this "/home/beta-t
 ```
 > [!NOTE]  
 > You may need only one of the three lines above based on the version of Questa you are using. Refer to the release notes for the version you have installed. Having the three lines poses no issue nonetheless.
+
+## 7. Vivado Floating-Point IP Cores
+Dynamatic supports floating-point units from two generators (see [Floating Point Units](../DeveloperGuide/Specs/FloatingPointUnits.md)): FloPoCo, the default, which needs no setup, and Vivado.
+
+> [!IMPORTANT]
+> Vivado's floating-point units are proprietary, so Dynamatic does not ship them and `./build.sh` does not generate them. Before using them, you must generate them yourself, once, with your own Vivado installation. Without this step, circuits with Vivado's floating-point units cannot be simulated.
+
+Requirements:
+- A Vivado installation (tested with Vivado 2024.2 and 2025.2).
+- The commands of [Modelsim/Questa](#6-modelsimquesta-installation) (`vlib`, `vmap`, `vcom`, and `vlog`) in your PATH (tested with ModelSim 10.7b).
+
+After building Dynamatic, run the following script from Dynamatic's top level directory, with the path of your Vivado installation (the directory that holds `settings64.sh`):
+```sh
+tools/backend/vivado-ip/generate-ip-cores.sh /path/to/vivado/Vivado/2024.2
+```
+The script generates the IP cores with Vivado and compiles their simulation libraries with Modelsim/Questa into `build/vivado-ip`. Run it again after changing the version of Vivado or of Modelsim/Questa.
+
+To use the units, select them in Dynamatic's frontend and give it the same Vivado path:
+```
+set-vivado-path /path/to/vivado/Vivado/2024.2
+set-fp-units-generator vivado
+```

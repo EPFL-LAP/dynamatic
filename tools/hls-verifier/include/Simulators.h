@@ -14,6 +14,9 @@
 #include "VerificationContext.h"
 #include "dynamatic/Support/System.h"
 #include "mlir/Support/LogicalResult.h"
+#include "llvm/ADT/STLExtras.h"
+#include "llvm/Support/FileSystem.h"
+#include "llvm/Support/Path.h"
 
 enum SimulatorKind {
   MODELSIM,
@@ -172,6 +175,36 @@ public:
     // os << "vdel -all" << endl;
     os << "vlib work\n";
     os << "vmap work work\n";
+
+    // Options of the simulator that make it search the simulation libraries of
+    // the Vivado IP cores, e.g., for the IP cores that the circuit
+    // instantiates.
+    std::string librarySearchOptions;
+    if (ctx->useVivadoFPU()) {
+      // Each subdirectory is a library named after it; the names depend on
+      // the Vivado version, so they are read from the directory. The
+      // libraries are sorted to make the script deterministic.
+      std::vector<std::string> libraries;
+      std::error_code dirError;
+      for (llvm::sys::fs::directory_iterator it(ctx->vivadoSimLibDir, dirError),
+           end;
+           it != end && !dirError; it.increment(dirError))
+        libraries.push_back(llvm::sys::path::filename(it->path()).str());
+      if (dirError || libraries.empty()) {
+        llvm::errs() << "no simulation library of the Vivado IP cores in '"
+                     << ctx->vivadoSimLibDir << "'\n";
+        return mlir::failure();
+      }
+      llvm::sort(libraries);
+      // The locations of the libraries are mapped before the project is
+      // created, as the project starts from the configuration file that the
+      // mapping writes to.
+      for (const std::string &library : libraries) {
+        os << "vmap " << library << " " << ctx->vivadoSimLibDir << "/"
+           << library << "\n";
+        librarySearchOptions += " -L " + library;
+      }
+    }
     os << "project new . simulation work modelsim.ini 0\n";
     os << "project open simulation\n";
 
@@ -189,7 +222,7 @@ public:
     os << "project calculateorder\n";
     os << "project compileall\n";
     if (ctx->useVivadoFPU()) {
-      os << "eval vsim tb work.glbl\n";
+      os << "eval vsim" << librarySearchOptions << " tb work.glbl\n";
     } else {
       os << "eval vsim tb\n";
     }

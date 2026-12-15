@@ -24,12 +24,35 @@
       },
       {
         "name": "FPU_IMPL",
-        "type": "string"
+        "type": "string",
+        "eq": "flopoco"
       }
     ],
     "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t addf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' internal_delay='\"$INTERNAL_DELAY\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS",
     "dependencies": [
-      "flopoco_ip_cores", "vivado_ip_wrappers"
+      "flopoco_ip_cores"
+    ]
+  },
+  {
+    "name": "handshake.addf",
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "INTERNAL_DELAY",
+        "type": "string"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "vivado"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t addf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' internal_delay='\"$INTERNAL_DELAY\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS",
+    "dependencies": [
+      "vivado_ip_wrappers"
     ]
   },
   {
@@ -49,7 +72,8 @@
       },
       {
         "name": "FPU_IMPL",
-        "type": "string"
+        "type": "string",
+        "eq": "flopoco"
       },
       {
         "name": "LATENCY",
@@ -58,7 +82,29 @@
     ],
     "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t cmpf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS predicate=\"'$PREDICATE'\"",
     "dependencies": [
-      "flopoco_ip_cores", "vivado_ip_wrappers"
+      "flopoco_ip_cores"
+    ]
+  },
+  {
+    "name": "handshake.cmpf",
+    "parameters": [
+      {
+        "name": "PREDICATE",
+        "type": "string"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "vivado"
+      },
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t cmpf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS predicate=\"'$PREDICATE'\"",
+    "dependencies": [
+      "vivado_ip_wrappers"
     ]
   },
   {
@@ -121,12 +167,35 @@
       },
       {
         "name": "FPU_IMPL",
-        "type": "string"
+        "type": "string",
+        "eq": "flopoco"
       }
     ],
     "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t divf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' internal_delay='\"$INTERNAL_DELAY\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS",
     "dependencies": [
-      "flopoco_ip_cores", "vivado_ip_wrappers"
+      "flopoco_ip_cores"
+    ]
+  },
+  {
+    "name": "handshake.divf",
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "INTERNAL_DELAY",
+        "type": "string"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "vivado"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t divf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' internal_delay='\"$INTERNAL_DELAY\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS",
+    "dependencies": [
+      "vivado_ip_wrappers"
     ]
   },
   {
@@ -206,12 +275,35 @@
       },
       {
         "name": "FPU_IMPL",
-        "type": "string"
+        "type": "string",
+        "eq": "flopoco"
       }
     ],
     "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t mulf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' internal_delay='\"$INTERNAL_DELAY\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS",
     "dependencies": [
-      "flopoco_ip_cores", "vivado_ip_wrappers"
+      "flopoco_ip_cores"
+    ]
+  },
+  {
+    "name": "handshake.mulf",
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "INTERNAL_DELAY",
+        "type": "string"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "vivado"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t mulf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' internal_delay='\"$INTERNAL_DELAY\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS",
+    "dependencies": [
+      "vivado_ip_wrappers"
     ]
   },
   {
@@ -255,12 +347,35 @@
       },
       {
         "name": "FPU_IMPL",
-        "type": "string"
+        "type": "string",
+        "eq": "flopoco"
       }
     ],
     "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t subf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' internal_delay='\"$INTERNAL_DELAY\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS",
     "dependencies": [
-      "flopoco_ip_cores", "vivado_ip_wrappers"
+      "flopoco_ip_cores"
+    ]
+  },
+  {
+    "name": "handshake.subf",
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "INTERNAL_DELAY",
+        "type": "string"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "vivado"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t subf -p is_double=$IS_DOUBLE fpu_impl='\"$FPU_IMPL\"' internal_delay='\"$INTERNAL_DELAY\"' latency=$LATENCY extra_signals=$EXTRA_SIGNALS",
+    "dependencies": [
+      "vivado_ip_wrappers"
     ]
   },
   {
