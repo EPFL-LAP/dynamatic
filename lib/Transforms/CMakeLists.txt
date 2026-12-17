@@ -28,11 +28,13 @@ add_dynamatic_library(DynamaticTransforms
   DropUnlistedFunctions.cpp
   HandshakeTreeHeightReduction.cpp
   HandshakeSetUnitImplAttributes.cpp
+  HandshakeSetBanbaArch.cpp
 
   DEPENDS
   DynamaticTransformsPassIncGen
 
   LINK_LIBS PUBLIC
+  MLIRAsmParser
   MLIRIR
   MLIRControlFlowTransforms
   MLIRMemRefDialect

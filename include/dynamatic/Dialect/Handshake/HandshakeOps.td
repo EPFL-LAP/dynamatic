@@ -26,6 +26,7 @@ include "mlir/IR/BuiltinAttributes.td"
 include "mlir/Interfaces/InferTypeOpInterface.td"
 include "dynamatic/Dialect/Handshake/HandshakeAttributes.td"
 include "dynamatic/Dialect/Handshake/HandshakeTypes.td"
+include "BanbaConfig.td"
 
 /// Base class for Handshake dialect operations.
 class Handshake_Op<string mnemonic, list<Trait> traits = []>
@@ -1200,7 +1201,8 @@ def LSQOp : Handshake_Op<"lsq", [
                        Optional<ControlType>:$ownCtrlEnd,
                        MemGroupArrayAttr:$groups,
                        UI32Attr:$loadQueueDepth,
-                       UI32Attr:$storeQueueDepth);
+                       UI32Attr:$storeQueueDepth,
+                       OptionalAttr<BanbaConfig_ArchConfigAttr>:$banbaArchConfig);
   let results = (outs Variadic<ChannelType>:$ldData,
                       Optional<ChannelType>:$ldAddrToMC,
                       Optional<ChannelType>:$stAddrToMC,
@@ -1273,6 +1275,11 @@ def LSQOp : Handshake_Op<"lsq", [
     /// Returns the smallest store queue depth the LSQ generators accept: the
     /// maximum number of stores in a group plus one, and at least two.
     unsigned getMinStoreQueueDepth();
+
+    /// Build the Banba kernel attribute from the LSQ op
+    /// The name of the RTL unit for this LSQ is provided by HandshakeToHW
+    banba_config::KernelConfigAttr
+    buildBanbaKernelConfig(StringRef rtlUnitName);
 
     /// Returns a convenient data-structure to go over the controls and memory
     /// accesses that are connected to the LSQ.
