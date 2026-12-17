@@ -30,9 +30,8 @@ int main(int argc, char **argv) {
   // Exit with an error if either is not the expected attribute
   auto archConfig = llvm::dyn_cast_if_present<banba_config::ArchConfigAttr>(
       mlir::parseAttribute(archOption, &context));
-  auto kernelConfig =
-      llvm::dyn_cast_if_present<banba_config::KernelConfigAttr>(
-          mlir::parseAttribute(kernelOption, &context));
+  auto kernelConfig = llvm::dyn_cast_if_present<banba_config::KernelConfigAttr>(
+      mlir::parseAttribute(kernelOption, &context));
   if (!archConfig) {
     llvm::errs() << "Cannot parse --arch as an arch config\n";
     return 1;
