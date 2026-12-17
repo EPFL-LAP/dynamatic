@@ -135,9 +135,9 @@ FailureOr<double> TimingDatabase::getLatency(Operation *op,
 
   const TimingModel *model = getModel(op);
   if (!model) {
-    LLVM_DEBUG(llvm::dbgs() << "TimingDatabase::getLatency: "
-                            << "no timing model for op " << op->getName()
-                            << "\n");
+    LLVM_DEBUG(llvm::dbgs()
+               << "TimingDatabase::getLatency: "
+               << "no timing model for op " << op->getName() << "\n");
     return failure();
   }
 
