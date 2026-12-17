@@ -2,12 +2,14 @@
 add_mlir_library(BanbaDialect
   BanbaDialect.cpp
   ConstructLsq.cpp
+  LowerToHw.cpp
 
   DEPENDS
   BanbaIncGen
 
   LINK_LIBS PUBLIC
   BanbaConfig
+  CIRCTHW
   MLIRIR
 )
 
