@@ -3,6 +3,7 @@
 
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/Dialect.h"
+#include "llvm/Support/MathExtras.h"
 
 // The declaration of the dialect, generated from BanbaConfig.td
 #include "BanbaConfigDialect.h.inc"

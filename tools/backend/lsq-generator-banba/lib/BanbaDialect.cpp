@@ -1,4 +1,5 @@
 #include "BanbaDialect.h"
+#include "BanbaOps.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/OpImplementation.h"
 
@@ -7,6 +8,10 @@ using namespace banba;
 
 // The definition of the dialect, generated from Banba.td
 #include "BanbaDialect.cpp.inc"
+
+// The definition of the interfaces of the dialect,
+// generated from BanbaInterfaces.td
+#include "BanbaInterfaces.cpp.inc"
 
 void BanbaDialect::initialize() {
   addOperations<
