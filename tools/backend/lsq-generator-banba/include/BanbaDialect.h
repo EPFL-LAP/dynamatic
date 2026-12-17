@@ -2,15 +2,18 @@
 #define DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_BANBADIALECT_H
 
 #include "BanbaConfig.h"
-#include "mlir/Bytecode/BytecodeOpInterface.h"
 #include "mlir/IR/Dialect.h"
-#include "mlir/IR/OpDefinition.h"
+#include "mlir/IR/Types.h"
+#include "llvm/ADT/SmallVector.h"
 
 // The declaration of the dialect, generated from Banba.td
 #include "BanbaDialect.h.inc"
 
-// The declaration of the operations of the dialect, generated from Banba.td
-#define GET_OP_CLASSES
-#include "Banba.h.inc"
+namespace banba {
+using banba_config::ArchConfigAttr;
+using banba_config::KernelConfigAttr;
+using llvm::SmallVector;
+using mlir::Type;
+} // namespace banba
 
 #endif // DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_BANBADIALECT_H

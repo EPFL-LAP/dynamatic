@@ -1,4 +1,5 @@
-add_subdirectory(dialect)
+add_subdirectory(include)
+add_subdirectory(lib)
 
 set(LLVM_LINK_COMPONENTS
   Support
@@ -13,6 +14,7 @@ target_include_directories(lsq-generator-banba PRIVATE ${CIRCT_INCLUDE_DIRS})
 target_link_libraries(lsq-generator-banba
   PRIVATE
   CIRCTHW
+  CIRCTSeq
   BanbaConfig
   BanbaDialect
 

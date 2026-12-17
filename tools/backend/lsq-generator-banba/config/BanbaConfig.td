@@ -39,6 +39,14 @@ def BanbaConfig_ArchConfigAttr : AttrDef<BanbaConfig_Dialect, "ArchConfig"> {
       "unsigned":$stQDepth);
   // Print each value together with its name
   let assemblyFormat = "`<` struct(params) `>`";
+
+  // Values derived from the fields above
+  let extraClassDeclaration = [{
+    /// The width of a pointer into the load queue
+    unsigned getLdPointerWidth() const {
+      return ::llvm::Log2_32_Ceil(getLdQDepth());
+    }
+  }];
 }
 
 def BanbaConfig_KernelConfigAttr

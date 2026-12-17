@@ -1,6 +1,8 @@
 #include "BanbaConfig.h"
 #include "BanbaDialect.h"
+#include "BanbaOps.h"
 #include "circt/Dialect/HW/HWDialect.h"
+#include "circt/Dialect/Seq/SeqDialect.h"
 #include "mlir/AsmParser/AsmParser.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinOps.h"
@@ -27,6 +29,7 @@ int main(int argc, char **argv) {
   // libraries, which checks that Dynamatic's build finds both
   mlir::MLIRContext context;
   context.loadDialect<circt::hw::HWDialect>();
+  context.loadDialect<circt::seq::SeqDialect>();
   context.loadDialect<banba_config::BanbaConfigDialect>();
   context.loadDialect<banba::BanbaDialect>();
 
@@ -53,9 +56,43 @@ int main(int argc, char **argv) {
   mlir::OpBuilder builder(&context);
   builder.setInsertionPointToEnd(module->getBody());
 
+  mlir::Location loc = builder.getUnknownLoc();
+
+  // A placeholder of the expected type for each input of the LSQ
+  llvm::SmallVector<mlir::Value> placeholders;
+  for (mlir::Type type :
+       banba::LsqOp::getExpectedOperandTypes(archConfig, kernelConfig))
+    placeholders.push_back(
+        banba::PlaceholderOp::create(builder, loc, type).getValue());
+
+  banba::LsqOp::Properties properties;
+  properties.arch = archConfig;
+  properties.kernel = kernelConfig;
+
   // Create the lsq operation, with the two configs as its attributes
-  banba::LsqOp::create(builder, builder.getUnknownLoc(), archConfig,
-                       kernelConfig);
+  banba::LsqOp lsqOp = banba::LsqOp::create(
+      builder, loc,
+      banba::LsqOp::getExpectedResultTypes(archConfig, kernelConfig),
+      placeholders, properties);
+
+  // - 'LsqOp::create' gives 'lsqOp' a region with no block.
+  // - We use 'emplaceBlock' to add the one block of the region.
+  mlir::Block &body = lsqOp.getBody().emplaceBlock();
+
+  // We point 'builder' at 'body',
+  // so 'builder' now creates operations inside 'lsqOp'.
+  builder.setInsertionPointToEnd(&body);
+
+  // A placeholder of the expected type for each output of 'lsqOp'.
+  llvm::SmallVector<mlir::Value> outputPlaceholders;
+  for (mlir::Type type : lsqOp->getResultTypes())
+    outputPlaceholders.push_back(
+        banba::PlaceholderOp::create(builder, loc, type).getValue());
+
+  // - The output operation ends 'body'.
+  // - The inputs of the output operation are the values
+  //   of the outputs of 'lsqOp'.
+  banba::OutputOp::create(builder, loc, outputPlaceholders);
 
   // Print the module
   module->print(llvm::outs());
