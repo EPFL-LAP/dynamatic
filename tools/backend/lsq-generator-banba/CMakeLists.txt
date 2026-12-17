@@ -11,7 +11,9 @@ target_include_directories(lsq-generator-banba PRIVATE ${CIRCT_INCLUDE_DIRS})
 target_link_libraries(lsq-generator-banba
   PRIVATE
   CIRCTHW
+  BanbaConfig
 
+  MLIRAsmParser
   MLIRIR
   MLIRSupport
   )

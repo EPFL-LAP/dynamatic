@@ -1,13 +1,47 @@
+#include "BanbaConfig.h"
 #include "circt/Dialect/HW/HWDialect.h"
+#include "mlir/AsmParser/AsmParser.h"
 #include "mlir/IR/MLIRContext.h"
+#include "llvm/Support/CommandLine.h"
 #include "llvm/Support/raw_ostream.h"
 
-int main() {
+static llvm::cl::OptionCategory banbaCategory("lsq-generator-banba options");
+
+static llvm::cl::opt<std::string>
+    archOption("arch", llvm::cl::desc("The arch config of the LSQ"),
+               llvm::cl::Required, llvm::cl::cat(banbaCategory));
+
+static llvm::cl::opt<std::string>
+    kernelOption("kernel", llvm::cl::desc("The kernel config of the LSQ"),
+                 llvm::cl::Required, llvm::cl::cat(banbaCategory));
+
+int main(int argc, char **argv) {
+  // Only show this program's own options in --help
+  llvm::cl::HideUnrelatedOptions(banbaCategory);
+  llvm::cl::ParseCommandLineOptions(argc, argv);
+
   // Loading a CIRCT dialect makes this program depend on CIRCT's headers and
   // libraries, which checks that Dynamatic's build finds both
   mlir::MLIRContext context;
   context.loadDialect<circt::hw::HWDialect>();
+  context.loadDialect<banba_config::BanbaConfigDialect>();
 
-  llvm::outs() << "hello world\n";
+  // Parse the two configs of the LSQ
+  // Exit with an error if either is not the expected attribute
+  auto archConfig = llvm::dyn_cast_if_present<banba_config::ArchConfigAttr>(
+      mlir::parseAttribute(archOption, &context));
+  auto kernelConfig =
+      llvm::dyn_cast_if_present<banba_config::KernelConfigAttr>(
+          mlir::parseAttribute(kernelOption, &context));
+  if (!archConfig) {
+    llvm::errs() << "Cannot parse --arch as an arch config\n";
+    return 1;
+  }
+  if (!kernelConfig) {
+    llvm::errs() << "Cannot parse --kernel as a kernel config\n";
+    return 1;
+  }
+
+  llvm::outs() << archConfig << "\n" << kernelConfig << "\n";
   return 0;
 }
