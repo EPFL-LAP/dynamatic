@@ -18,8 +18,11 @@
 #include "dynamatic/Support/JSON/JSON.h"
 #include "mlir/Support/LogicalResult.h"
 #include "llvm/ADT/TypeSwitch.h"
+#include "llvm/Support/Debug.h"
 #include "llvm/Support/JSON.h"
 #include <fstream>
+
+#define DEBUG_TYPE "support-timing-models"
 
 using namespace llvm;
 using namespace mlir;
@@ -132,7 +135,9 @@ FailureOr<double> TimingDatabase::getLatency(Operation *op,
 
   const TimingModel *model = getModel(op);
   if (!model) {
-    op->emitWarning() << "TimingDatabase::getLatency: no timing model for op";
+    LLVM_DEBUG(llvm::dbgs() << "TimingDatabase::getLatency: "
+                            << "no timing model for op " << op->getName()
+                            << "\n");
     return failure();
   }
 
