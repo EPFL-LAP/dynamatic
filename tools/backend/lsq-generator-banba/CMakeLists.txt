@@ -1,3 +1,5 @@
+add_subdirectory(dialect)
+
 set(LLVM_LINK_COMPONENTS
   Support
 )
@@ -12,6 +14,7 @@ target_link_libraries(lsq-generator-banba
   PRIVATE
   CIRCTHW
   BanbaConfig
+  BanbaDialect
 
   MLIRAsmParser
   MLIRIR
