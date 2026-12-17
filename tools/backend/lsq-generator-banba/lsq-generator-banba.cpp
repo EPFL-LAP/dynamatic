@@ -1,6 +1,9 @@
 #include "BanbaConfig.h"
+#include "BanbaDialect.h"
 #include "circt/Dialect/HW/HWDialect.h"
 #include "mlir/AsmParser/AsmParser.h"
+#include "mlir/IR/Builders.h"
+#include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/MLIRContext.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/raw_ostream.h"
@@ -25,6 +28,7 @@ int main(int argc, char **argv) {
   mlir::MLIRContext context;
   context.loadDialect<circt::hw::HWDialect>();
   context.loadDialect<banba_config::BanbaConfigDialect>();
+  context.loadDialect<banba::BanbaDialect>();
 
   // Parse the two configs of the LSQ
   // Exit with an error if either is not the expected attribute
@@ -41,6 +45,19 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  llvm::outs() << archConfig << "\n" << kernelConfig << "\n";
+  // Create an empty module
+  mlir::OwningOpRef<mlir::ModuleOp> module =
+      mlir::ModuleOp::create(mlir::UnknownLoc::get(&context));
+
+  // Make a builder which creates operations inside the module
+  mlir::OpBuilder builder(&context);
+  builder.setInsertionPointToEnd(module->getBody());
+
+  // Create the lsq operation, with the two configs as its attributes
+  banba::LsqOp::create(builder, builder.getUnknownLoc(), archConfig,
+                       kernelConfig);
+
+  // Print the module
+  module->print(llvm::outs());
   return 0;
 }
