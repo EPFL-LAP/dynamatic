@@ -1,6 +1,7 @@
 # The library of the banba dialect, linked by lsq-generator-banba
 add_mlir_library(BanbaDialect
   BanbaDialect.cpp
+  ConstructLsq.cpp
 
   DEPENDS
   BanbaIncGen

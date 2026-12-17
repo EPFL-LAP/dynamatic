@@ -2,7 +2,8 @@
 #define BANBA_LSQ_OP_TD
 
 def Banba_LsqOp : Op<Banba_Dialect, "lsq",
-    [ExpectedTypes, GraphRegion, DeclareOpInterfaceMethods<PortNames>]> {
+    [ExpectedTypes, GraphRegion, DeclareOpInterfaceMethods<PortNames>,
+     DeclareOpInterfaceMethods<ConstructsRegion>]> {
   let summary = "An LSQ";
 
   let arguments = (ins

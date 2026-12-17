@@ -94,6 +94,9 @@ int main(int argc, char **argv) {
   //   of the outputs of 'lsqOp'.
   banba::OutputOp::create(builder, loc, outputPlaceholders);
 
+  // 'constructRegion' creates the operations inside 'lsqOp'.
+  lsqOp.constructRegion();
+
   // Print the module
   module->print(llvm::outs());
   return 0;
