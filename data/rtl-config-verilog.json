@@ -1004,10 +1004,11 @@
   {
     "name": "handshake.lsq",
     "parameters": [
-      { "name": "hasBanbaArchConfig", "type": "boolean", "eq": true, "generic": false }
+      { "name": "hasBanbaArchConfig", "type": "boolean", "eq": true, "generic": false },
+      { "name": "banbaArchConfig", "type": "string", "generic": false },
+      { "name": "banbaKernelConfig", "type": "string", "generic": false }
     ],
-    "generator": "\"$DYNAMATIC/bin/generators/lsq-generator-banba\"",
-    "use-json-config": "$OUTPUT_DIR/$MODULE_NAME.json"
+    "generator": "\"$DYNAMATIC/bin/generators/lsq-generator-banba\" --arch '$banbaArchConfig' --kernel '$banbaKernelConfig'"
   },
   {
     "name": "handshake.ram",
