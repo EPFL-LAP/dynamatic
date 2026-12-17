@@ -22,6 +22,30 @@ def ExpectedTypes : OpInterface<"ExpectedTypes"> {
   ];
 }
 
+// Banba operations correspond to sub-modules
+// each operation is responsible for adding its own internal sub-operations
+// and wiring them together
+// as well as possibly adding some direct RTL logic
+// (or purely RTL logic if an operation has no sub-modules)
+//
+// This interface declares that an operation contains code to handle
+// building its level of the hierarchy
+//
+// We call the constructRegion function on an operation to have that
+// code run
+def ConstructsRegion : OpInterface<"ConstructsRegion"> {
+  let cppNamespace = "::banba";
+  let methods = [
+    InterfaceMethod<"Populate this operation's internal region "
+                    "with its nested region ops, any comb/seq implementation, "
+                    "and wire them together correctly.",
+                    "void", "constructRegion">,
+    InterfaceMethod<"The single block of the op's region.",
+                    "::mlir::Block *", "getBodyBlock", (ins),
+                    /*methodBody=*/[{ return &$_op->getRegion(0).front(); }]>,
+  ];
+}
+
 // Lets an operation give the name of each of its inputs and outputs,
 // which become the names of the ports of its hw.module
 def PortNames : OpInterface<"PortNames"> {
