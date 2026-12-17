@@ -27,9 +27,13 @@ config.test_source_root = os.path.dirname(__file__)
 # test_exec_root: The root path where tests should be run.
 config.test_exec_root = os.path.join(config.dynamatic_obj_root, "test")
 
+# Check exact depth and distance in MemDepAnalysis tests
+config.strict_dep_props = False
+
 config.substitutions.append(("%PATH%", config.environment["PATH"]))
 config.substitutions.append(("%shlibext", config.llvm_shlib_ext))
 config.substitutions.append(("%shlibdir", config.dynamatic_shlib_dir))
+config.substitutions.append(("%dep-props", "STRICT" if config.strict_dep_props else "RELAXED"))
 
 llvm_config.with_system_environment(["HOME", "INCLUDE", "LIB", "TMP", "TEMP"])
 

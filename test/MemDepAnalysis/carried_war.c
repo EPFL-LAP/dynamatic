@@ -1,4 +1,6 @@
-// RUN: %dynamatic-c-to-mlir | FileCheck %s
+// RUN: %dynamatic-c-to-mlir > %t/res.mlir
+// RUN: FileCheck %s --check-prefixes=CHECK,SOUND,%dep-props < %t/res.mlir
+// RUN: FileCheck %s --check-prefixes=CHECK,PRECISE < %t/res.mlir
 
 #include "dynamatic/Integration.h"
 #include <stdlib.h>
@@ -8,11 +10,13 @@
 void carried_war(int arr[N]) {
   for (int i = 1; i < N; i++) {
     // CHECK: %[[TEMP:[^ =,]+]] = memref.load %arg0
-    // CHECK-SAME: handshake.deps =
-    // CHECK-SAME: {dstAccess : "[[STORE:[^"]+]]", loopDepth : [[#]], distance : [[#]], isActive : true}
+    // SOUND-SAME: handshake.deps =
+    // RELAXED-SAME: {dstAccess : "[[STORE:[^"]+]]", loopDepth : [[#]], distance : [[#]], isActive : true}
+    // STRICT-SAME: {dstAccess : "[[STORE:[^"]+]]", loopDepth : 1, distance : 1, isActive : true}
     arr[i-1] = arr[i];
     // CHECK: memref.store %[[TEMP]], %arg0
-    // CHECK-NOT: handshake.deps
-    // CHECK-SAME: handshake.name = "[[STORE]]"
+    // SOUND-SAME: handshake.name = "[[STORE]]"
+    // PRECISE-NOT: handshake.deps
+    // PRECISE-SAME: {{$}}
   }
 }
