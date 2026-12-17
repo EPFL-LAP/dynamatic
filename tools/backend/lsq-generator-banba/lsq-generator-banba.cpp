@@ -1,6 +1,7 @@
 #include "BanbaConfig.h"
 #include "BanbaDialect.h"
 #include "BanbaOps.h"
+#include "LowerToHw.h"
 #include "circt/Dialect/HW/HWDialect.h"
 #include "circt/Dialect/Seq/SeqDialect.h"
 #include "mlir/AsmParser/AsmParser.h"
@@ -96,6 +97,9 @@ int main(int argc, char **argv) {
 
   // 'constructRegion' creates the operations inside 'lsqOp'.
   lsqOp.constructRegion();
+
+  // 'lowerToHw' converts each Banba operation in 'module' into a hw.module.
+  banba::lowerToHw(*module, kernelConfig.getName());
 
   // Print the module
   module->print(llvm::outs());
