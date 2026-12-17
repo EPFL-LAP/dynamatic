@@ -9,4 +9,8 @@ mlir_tablegen(Banba.cpp.inc -gen-op-defs)
 set(LLVM_TARGET_DEFINITIONS BanbaInterfaces.td)
 mlir_tablegen(BanbaInterfaces.h.inc -gen-op-interface-decls)
 mlir_tablegen(BanbaInterfaces.cpp.inc -gen-op-interface-defs)
+
+# Generate the port names of the operations, with banba-tblgen
+set(LLVM_TARGET_DEFINITIONS Banba.td)
+tablegen(BANBA BanbaPortNames.cpp.inc -gen-banba-port-names)
 add_public_tablegen_target(BanbaIncGen)

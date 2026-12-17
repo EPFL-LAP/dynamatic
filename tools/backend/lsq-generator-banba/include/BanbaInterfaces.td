@@ -22,4 +22,18 @@ def ExpectedTypes : OpInterface<"ExpectedTypes"> {
   ];
 }
 
+// Lets an operation give the name of each of its inputs and outputs,
+// which become the names of the ports of its hw.module
+def PortNames : OpInterface<"PortNames"> {
+  let cppNamespace = "::banba";
+  let methods = [
+    InterfaceMethod<
+        "The name of each of the operation's inputs, in order.",
+        "SmallVector<std::string>", "getOperandNames">,
+    InterfaceMethod<
+        "The name of each of the operation's outputs, in order.",
+        "SmallVector<std::string>", "getResultNames">,
+  ];
+}
+
 #endif // BANBA_INTERFACES_TD

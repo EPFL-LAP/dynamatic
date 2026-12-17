@@ -1,3 +1,6 @@
+# Banba's own tablegen tool, which generates code that mlir-tblgen does not
+add_subdirectory(banba-tblgen)
+
 add_subdirectory(include)
 add_subdirectory(lib)
 
