@@ -1,4 +1,4 @@
-#include "BanbaOps.h"
+#include "BanbaDialect.h"
 
 using namespace banba;
 

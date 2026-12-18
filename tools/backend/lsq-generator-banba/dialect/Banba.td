@@ -1,0 +1,132 @@
+#ifndef BANBA_TD
+#define BANBA_TD
+
+include "mlir/IR/OpBase.td"
+include "mlir/IR/RegionKindInterface.td"
+include "BanbaConfig.td"
+
+def Banba_Dialect : Dialect {
+  let name = "banba";
+  let cppNamespace = "::banba";
+
+  let summary = "Banba dialect for generating out-of-order spatial LSQs";
+}
+
+//===----------------------------------------------------------------------===//
+// Types
+//===----------------------------------------------------------------------===//
+
+// Shorter names for the types of the operations' inputs and outputs.
+// These only check the kind of type (an integer, an array);
+// the exact widths and sizes are checked against the configs
+def Int : TypeAlias<AnySignlessInteger>;
+def ArrayInt : Type<CPred<"isa<circt::hw::ArrayType>($_self)">, "hw.array">;
+def ArrayI1 : Type<
+    CPred<"isa<circt::hw::ArrayType>($_self) && "
+          "cast<circt::hw::ArrayType>($_self).getElementType().isInteger(1)">,
+    "hw.array of i1">;
+def ClockType : Type<CPred<"isa<circt::seq::ClockType>($_self)">, "seq.clock">;
+
+//===----------------------------------------------------------------------===//
+// Traits
+//===----------------------------------------------------------------------===//
+
+// Tells MLIR that the order of the operations inside a region does not matter:
+// as with wires in hardware,
+// a value may be used above the operation that produces it
+def GraphRegion : TraitList<[
+    NativeOpTrait<"HasOnlyGraphRegion">,
+    RegionKindInterface]>;
+
+// With the trait 'HasNamedOperandDrivers',
+// an operation inherits a named driver for each of its inputs.
+// e.g. `fifo.driveClk(clk)`
+// - banba-tblgen generates the named drivers of each operation.
+// - With 'cppNamespace', we tell mlir-tblgen
+//   that the C++ code of the trait is in the namespace "::banba::OpTrait".
+//   mlir-tblgen otherwise looks for the trait in "::mlir::OpTrait",
+//   where the traits of MLIR are.
+def HasNamedOperandDrivers : NativeOpTrait<"HasNamedOperandDrivers"> {
+  let cppNamespace = "::banba::OpTrait";
+}
+
+// With the trait 'HasNamedResultDrivers',
+// an operation inherits a named driver for each of its outputs.
+// e.g. `driveEmpty(empty)`
+def HasNamedResultDrivers : NativeOpTrait<"HasNamedResultDrivers"> {
+  let cppNamespace = "::banba::OpTrait";
+}
+
+//===----------------------------------------------------------------------===//
+// Interfaces
+//===----------------------------------------------------------------------===//
+
+// mlir-tblgen generates the C++ code of an interface
+// only when the interface is defined in the file that mlir-tblgen is run on.
+// We run mlir-tblgen on Banba.td, so the interfaces are defined here.
+
+// Lets an operation state the exact type
+// that each of its inputs and outputs must have for the given configs.
+// The types are checked against it when the IR is verified
+def ExpectedTypes : OpInterface<"ExpectedTypes"> {
+  let cppNamespace = "::banba";
+  let methods = [
+    StaticInterfaceMethod<
+        "The types that the operation's inputs must have, in order.",
+        "SmallVector<Type>", "getExpectedOperandTypes",
+        (ins "ArchConfigAttr":$archConfig,
+             "KernelConfigAttr":$kernelConfig)>,
+    StaticInterfaceMethod<
+        "The types that the operation's outputs must have, in order.",
+        "SmallVector<Type>", "getExpectedResultTypes",
+        (ins "ArchConfigAttr":$archConfig,
+             "KernelConfigAttr":$kernelConfig)>,
+  ];
+}
+
+// Banba operations correspond to sub-modules
+// each operation is responsible for adding its own internal sub-operations
+// and wiring them together
+// as well as possibly adding some direct RTL logic
+// (or purely RTL logic if an operation has no sub-modules)
+//
+// This interface declares that an operation contains code to handle
+// building its level of the hierarchy
+//
+// We call the constructRegion function on an operation to have that
+// code run
+def ConstructsRegion : OpInterface<"ConstructsRegion"> {
+  let cppNamespace = "::banba";
+  let methods = [
+    InterfaceMethod<"Populate this operation's internal region "
+                    "with its nested region ops, any comb/seq implementation, "
+                    "and wire them together correctly.",
+                    "void", "constructRegion">,
+    InterfaceMethod<"The single block of the op's region.",
+                    "::mlir::Block *", "getBodyBlock", (ins),
+                    /*methodBody=*/[{ return &$_op->getRegion(0).front(); }]>,
+  ];
+}
+
+// Lets an operation give the name of each of its inputs and outputs,
+// which become the names of the ports of its hw.module
+def PortNames : OpInterface<"PortNames"> {
+  let cppNamespace = "::banba";
+  let methods = [
+    InterfaceMethod<
+        "The name of each of the operation's inputs, in order.",
+        "SmallVector<std::string>", "getOperandNames">,
+    InterfaceMethod<
+        "The name of each of the operation's outputs, in order.",
+        "SmallVector<std::string>", "getResultNames">,
+  ];
+}
+
+//===----------------------------------------------------------------------===//
+// Operations
+//===----------------------------------------------------------------------===//
+
+include "CommonOps.td"
+include "../units/lsq/LsqOp.td"
+
+#endif // BANBA_TD

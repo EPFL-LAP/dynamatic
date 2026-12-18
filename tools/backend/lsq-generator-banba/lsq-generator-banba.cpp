@@ -1,6 +1,5 @@
 #include "BanbaConfig.h"
 #include "BanbaDialect.h"
-#include "BanbaOps.h"
 #include "LowerToHw.h"
 #include "circt/Conversion/ExportVerilog.h"
 #include "circt/Conversion/SeqToSV.h"
