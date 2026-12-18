@@ -2,12 +2,16 @@
 #include "BanbaDialect.h"
 #include "BanbaOps.h"
 #include "LowerToHw.h"
+#include "circt/Conversion/ExportVerilog.h"
+#include "circt/Conversion/SeqToSV.h"
 #include "circt/Dialect/HW/HWDialect.h"
+#include "circt/Dialect/SV/SVDialect.h"
 #include "circt/Dialect/Seq/SeqDialect.h"
 #include "mlir/AsmParser/AsmParser.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinOps.h"
 #include "mlir/IR/MLIRContext.h"
+#include "mlir/Pass/PassManager.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/Support/raw_ostream.h"
 
@@ -21,6 +25,11 @@ static llvm::cl::opt<std::string>
     kernelOption("kernel", llvm::cl::desc("The kernel config of the LSQ"),
                  llvm::cl::Required, llvm::cl::cat(banbaCategory));
 
+static llvm::cl::opt<std::string> svDir(
+    "sv-dir",
+    llvm::cl::desc("Directory to write the generated SystemVerilog files to"),
+    llvm::cl::Required, llvm::cl::cat(banbaCategory));
+
 int main(int argc, char **argv) {
   // Only show this program's own options in --help
   llvm::cl::HideUnrelatedOptions(banbaCategory);
@@ -31,6 +40,7 @@ int main(int argc, char **argv) {
   mlir::MLIRContext context;
   context.loadDialect<circt::hw::HWDialect>();
   context.loadDialect<circt::seq::SeqDialect>();
+  context.loadDialect<circt::sv::SVDialect>();
   context.loadDialect<banba_config::BanbaConfigDialect>();
   context.loadDialect<banba::BanbaDialect>();
 
@@ -103,5 +113,25 @@ int main(int argc, char **argv) {
 
   // Print the module
   module->print(llvm::outs());
+
+  // We run CIRCT's 'LowerSeqToSV' pass before the export,
+  // so that the clock type becomes a 1-bit integer.
+  // - MLIR only runs a pass through a pass manager.
+  mlir::PassManager seqPassManager(&context);
+  seqPassManager.addPass(circt::createLowerSeqToSVPass());
+
+  if (mlir::failed(seqPassManager.run(module->getOperation()))) {
+    llvm::errs() << "seq-to-sv lowering failed\n";
+    return 1;
+  }
+
+  // We use 'exportSplitVerilog' to write the SystemVerilog files into 'svDir'.
+  // - Each hw.module goes to the SystemVerilog file
+  //   that the attribute "output_file" of the hw.module specifies.
+  if (mlir::failed(circt::exportSplitVerilog(*module, svDir))) {
+    llvm::errs() << "SystemVerilog export failed\n";
+    return 1;
+  }
+
   return 0;
 }

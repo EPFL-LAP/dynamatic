@@ -16,12 +16,16 @@ llvm_update_compile_flags(lsq-generator-banba)
 target_include_directories(lsq-generator-banba PRIVATE ${CIRCT_INCLUDE_DIRS})
 target_link_libraries(lsq-generator-banba
   PRIVATE
+  CIRCTExportVerilog
   CIRCTHW
+  CIRCTSV
   CIRCTSeq
+  CIRCTSeqToSV
   BanbaConfig
   BanbaDialect
 
   MLIRAsmParser
   MLIRIR
+  MLIRPass
   MLIRSupport
   )
