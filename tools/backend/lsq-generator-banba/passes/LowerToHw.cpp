@@ -1,6 +1,5 @@
 #include "LowerToHw.h"
-#include "BanbaAttributes.h"
-#include "BanbaOps.h"
+#include "BanbaDialect.h"
 #include "circt/Dialect/HW/HWAttributes.h"
 #include "circt/Dialect/HW/HWOps.h"
 #include "circt/Dialect/HW/PortImplementation.h"
