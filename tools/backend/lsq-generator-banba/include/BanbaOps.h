@@ -2,6 +2,7 @@
 #define DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_BANBAOPS_H
 
 #include "BanbaDialect.h"
+#include "BanbaDrivers.h"
 #include "BanbaInterfaces.h"
 #include "BanbaTypes.h"
 #include "mlir/Bytecode/BytecodeOpInterface.h"
