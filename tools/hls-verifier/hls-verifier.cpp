@@ -141,6 +141,12 @@ int main(int argc, char **argv) {
       cl::desc("Use Vivado FPU for floating-point operations (default: false)"),
       cl::value_desc("vivado-fpu"), cl::init(false));
 
+  cl::opt<std::string> vivadoSimLibDir(
+      "vivado-sim-lib-dir",
+      cl::desc("Directory of the simulation libraries of the Vivado IP cores, "
+               "one subdirectory per library (only used with --vivado-fpu)"),
+      cl::value_desc("vivado-sim-lib-dir"), cl::init(""));
+
   cl::opt<std::string> simulatorType(
       "simulator",
       cl::desc("Simulator of choice (options: xsim, ghdl, vsim, verilator)"),
@@ -195,8 +201,8 @@ int main(int argc, char **argv) {
 
   HdlType hdl = (hdlType == "verilog") ? VERILOG : VHDL;
 
-  VerificationContext ctx(simPathName, hlsKernelName, &funcOp, vivadoFPU, hdl,
-                          timeout);
+  VerificationContext ctx(simPathName, hlsKernelName, &funcOp, vivadoFPU,
+                          vivadoSimLibDir, hdl, timeout);
 
   // Generate hls_verify_<hlsKernelName>.vhd
   vhdlTbCodegen(ctx);
@@ -217,7 +223,8 @@ int main(int argc, char **argv) {
   }
 
   if (failed(simulator->generateScripts())) {
-    logInf(LOG_TAG, "Failed to generate Simulation Script");
+    logErr(LOG_TAG, "Failed to generate Simulation Script");
+    return 1;
   }
 
   // Run the simulator to simulate the testbench and write the outputs to the
