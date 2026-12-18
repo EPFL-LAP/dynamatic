@@ -5,6 +5,7 @@ set(LLVM_LINK_COMPONENTS
 
 add_tablegen(banba-tblgen BANBA
   banba-tblgen.cpp
+  NamedDriversGen.cpp
   PortNamesGen.cpp
 )
 

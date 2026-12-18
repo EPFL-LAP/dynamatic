@@ -2,6 +2,7 @@
 add_mlir_library(BanbaDialect
   BanbaAttributes.cpp
   BanbaDialect.cpp
+  BanbaDrivers.cpp
   ConstructLsq.cpp
   LowerToHw.cpp
 
