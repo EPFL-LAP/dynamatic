@@ -1,5 +1,7 @@
 #include "LowerToHw.h"
+#include "BanbaAttributes.h"
 #include "BanbaOps.h"
+#include "circt/Dialect/HW/HWAttributes.h"
 #include "circt/Dialect/HW/HWOps.h"
 #include "circt/Dialect/HW/PortImplementation.h"
 #include "mlir/IR/Builders.h"
@@ -91,6 +93,22 @@ static std::string nameHWModule(Operation *op, StringRef lsqName,
   return baseName + "_" + std::to_string(index);
 }
 
+/// Stores the name of a SystemVerilog file on an operation,
+/// so that CIRCT exports the operation to the SystemVerilog file.
+///
+/// - 'op' is the operation, e.g. a hw.module.
+/// - 'outputFile' is the name of the SystemVerilog file.
+/// - The name is stored as the attribute "output_file" of 'op'.
+static void setOutputFileInHW(Operation *op, StringRef outputFile) {
+  // We use 'getFromFilename' to make an 'OutputFileAttr' from 'outputFile'.
+  // 'OutputFileAttr' is the type of attribute that CIRCT's export reads.
+  auto fileAttr =
+      circt::hw::OutputFileAttr::getFromFilename(op->getContext(), outputFile);
+
+  // CIRCT's export looks for the attribute under the name "output_file".
+  op->setAttr("output_file", fileAttr);
+}
+
 /// Creates a hw.module from a Banba operation,
 /// and moves the operations inside the Banba operation into the hw.module.
 ///
@@ -98,13 +116,16 @@ static std::string nameHWModule(Operation *op, StringRef lsqName,
 ///   No operation is inside 'op' after this function.
 /// - 'modOp' is the module that the hw.module is created in.
 /// - 'moduleName' is the name of the hw.module.
+/// - 'outputFile' is the name of the SystemVerilog file
+///   that CIRCT exports the hw.module to.
 /// - The hw.module has an input port for each input of 'op',
 ///   and an output port for each output of 'op'.
 ///
 /// Returns the hw.module.
 static circt::hw::HWModuleOp createHWModule(OpBuilder &builder, ModuleOp modOp,
                                             ConstructsRegion op,
-                                            StringRef moduleName) {
+                                            StringRef moduleName,
+                                            StringRef outputFile) {
   Block *banbaBody = op.getBodyBlock();
   Location loc = op->getLoc();
 
@@ -117,6 +138,8 @@ static circt::hw::HWModuleOp createHWModule(OpBuilder &builder, ModuleOp modOp,
   circt::hw::HWModuleOp hwMod = circt::hw::HWModuleOp::create(
       builder, loc, builder.getStringAttr(moduleName), makePortInfo(op));
   Block *hwModuleBody = hwMod.getBodyBlock();
+
+  setOutputFileInHW(hwMod, outputFile);
 
   // - 'banbaOutput' is the banba.output that ends the block of 'op'.
   // - 'emptyHwOutput' is the hw.output
@@ -272,8 +295,20 @@ static void replacePlaceholdersWithZeros(OpBuilder &builder,
 ///   The name of each hw.module starts with 'lsqName'.
 /// - 'counts' holds how many times each hw.module name was made:
 ///   see 'nameHWModule'.
+/// - 'outputFile' is the SystemVerilog file that we lower 'op' into,
+///   unless 'op' specifies a different SystemVerilog file
+///   with "banba.output_file".
 static void handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
-                     StringRef lsqName, llvm::StringMap<unsigned> &counts) {
+                     StringRef lsqName, llvm::StringMap<unsigned> &counts,
+                     StringRef outputFile) {
+  // If 'op' specifies a different SystemVerilog file,
+  // we lower 'op' into the SystemVerilog file of 'op'.
+  // Each Banba operation inside 'op' then gets the SystemVerilog file of 'op',
+  // unless the Banba operation inside 'op'
+  // specifies a different SystemVerilog file.
+  if (std::optional<StringRef> file = getOutputFile(op))
+    outputFile = *file;
+
   // We convert each Banba operation inside 'op' before 'op'.
   // Each one is then a hw.instance inside 'op'
   // when we create the hw.module of 'op'.
@@ -282,11 +317,12 @@ static void handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
   //   we can erase an operation while we loop over the operations.
   for (Operation &subOp : llvm::make_early_inc_range(*op.getBodyBlock()))
     if (auto subOpToLower = llvm::dyn_cast<ConstructsRegion>(&subOp))
-      handleOp(builder, modOp, subOpToLower, lsqName, counts);
+      handleOp(builder, modOp, subOpToLower, lsqName, counts, outputFile);
 
   std::string moduleName = nameHWModule(op.getOperation(), lsqName, counts);
 
-  circt::hw::HWModuleOp hwMod = createHWModule(builder, modOp, op, moduleName);
+  circt::hw::HWModuleOp hwMod =
+      createHWModule(builder, modOp, op, moduleName, outputFile);
 
   replacePlaceholdersWithZeros(builder, hwMod);
 
@@ -305,8 +341,13 @@ void banba::lowerToHw(ModuleOp modOp, StringRef rtlUnitName) {
   StringRef lsqName = rtlUnitName;
   lsqName.consume_front("handshake_lsq_");
 
+  // 'baseOutputFile' is the SystemVerilog file of each Banba operation
+  // that does not specify a SystemVerilog file.
+  // e.g. with 'lsqName' "lsq1", "handshake_lsq1_lsq.sv"
+  std::string baseOutputFile = ("handshake_" + lsqName + "_lsq.sv").str();
+
   llvm::StringMap<unsigned> counts;
   for (Operation &op : llvm::make_early_inc_range(*modOp.getBody()))
     if (auto banbaOp = llvm::dyn_cast<ConstructsRegion>(&op))
-      handleOp(builder, modOp, banbaOp, lsqName, counts);
+      handleOp(builder, modOp, banbaOp, lsqName, counts, baseOutputFile);
 }
