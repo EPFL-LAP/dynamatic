@@ -1,5 +1,5 @@
-#ifndef DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_LOWERTOHW_H
-#define DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_LOWERTOHW_H
+#ifndef BANBA_LOWERTOHW_H
+#define BANBA_LOWERTOHW_H
 
 #include "mlir/IR/BuiltinOps.h"
 
@@ -15,4 +15,4 @@ void lowerToHw(mlir::ModuleOp modOp, llvm::StringRef rtlUnitName);
 
 } // namespace banba
 
-#endif // DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_LOWERTOHW_H
+#endif // BANBA_LOWERTOHW_H
