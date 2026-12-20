@@ -302,6 +302,11 @@ def BanbaShared_NumLoadsStoresGenOp
         "for the allocating group,",
         "ROM-lookup the number of loads and the number of stores."};
 
+    static constexpr StringRef SingleGroupModComment[] = {
+        "Number of Loads and Stores Generation:",
+        "there is a single group, so each number is the number of that group",
+        "when the group is allocating, and zero otherwise."};
+
     static SmallVector<Type>
     getExpectedOperandTypes(ArchConfigAttr archConfig,
                             KernelConfigAttr kernelConfig) {

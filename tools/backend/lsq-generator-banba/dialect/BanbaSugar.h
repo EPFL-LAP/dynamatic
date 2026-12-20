@@ -103,6 +103,39 @@ public:
 
   operator Value() const { return value; }
 
+  /// `x[index]` reads one part of a value, at a constant index.
+  /// - On an integer, `x[index]` is bit `index`,
+  ///   as a CIRCT comb.extract operation.
+  /// - On an array, `x[index]` is element `index`,
+  ///   as a CIRCT hw.array_get operation.
+  /// - On an array with one element, the index would have 0 bits,
+  ///   so the array is cast to the type of the element,
+  ///   as a CIRCT hw.bitcast operation.
+  BanbaValue operator[](unsigned index) const {
+    mlir::OpBuilder &builder = BanbaSugarScope::getBuilder();
+    mlir::Location loc = BanbaSugarScope::getLoc();
+
+    if (llvm::isa<mlir::IntegerType>(value.getType()))
+      return circt::comb::ExtractOp::create(builder, loc, value, index, 1)
+          .getResult();
+
+    auto arrayType = llvm::cast<circt::hw::ArrayType>(value.getType());
+    unsigned numElements = arrayType.getNumElements();
+
+    if (numElements == 1) {
+      assert(index == 0 && "non-zero index into an array with one element");
+
+      return circt::hw::BitcastOp::create(builder, loc,
+                                          arrayType.getElementType(), value)
+          .getResult();
+    }
+
+    BanbaValue indexConstant(index, llvm::Log2_32_Ceil(numElements));
+
+    return circt::hw::ArrayGetOp::create(builder, loc, value, indexConstant)
+        .getResult();
+  }
+
 private:
   Value value;
 };
@@ -111,6 +144,13 @@ private:
 inline BanbaValue operator&(BanbaValue lhs, BanbaValue rhs) {
   return circt::comb::AndOp::create(BanbaSugarScope::getBuilder(),
                                     BanbaSugarScope::getLoc(), lhs, rhs)
+      .getResult();
+}
+
+/// `a | b` creates the OR of two integers, as a CIRCT comb.or operation.
+inline BanbaValue operator|(BanbaValue lhs, BanbaValue rhs) {
+  return circt::comb::OrOp::create(BanbaSugarScope::getBuilder(),
+                                   BanbaSugarScope::getLoc(), lhs, rhs)
       .getResult();
 }
 
@@ -201,6 +241,55 @@ inline BanbaValue concatToInt(ArrayRef<Value> bits) {
                                        BanbaSugarScope::getLoc(),
                                        mostSignificantFirst)
       .getResult();
+}
+
+/// `concatToArray(elements)` joins values of one type into an array,
+/// as a CIRCT hw.array_create operation.
+/// `elements[0]` becomes element 0 of the array.
+inline BanbaValue concatToArray(ArrayRef<Value> elements) {
+  SmallVector<Value> highestIndexFirst(elements.rbegin(), elements.rend());
+
+  return circt::hw::ArrayCreateOp::create(BanbaSugarScope::getBuilder(),
+                                          BanbaSugarScope::getLoc(),
+                                          highestIndexFirst)
+      .getResult();
+}
+
+/// `arrayConstant(values, bitwidth)` creates an array of constants,
+/// each of `bitwidth` bits.
+/// `values[0]` becomes element 0 of the array.
+/// e.g. `arrayConstant({1, 1, 0, 0}, 3)` is a ROM of four 3-bit numbers
+inline BanbaValue arrayConstant(ArrayRef<int32_t> values, unsigned bitwidth) {
+  SmallVector<Value> elements;
+  for (int32_t value : values)
+    elements.push_back(BanbaValue(value, bitwidth));
+
+  return concatToArray(elements);
+}
+
+/// `castTo(value, type)` gives the bits of `value` the type `type`,
+/// as a CIRCT hw.bitcast operation.
+/// `type` must have as many bits as `value`.
+/// When `value` already has `type`, the result is `value` itself.
+/// e.g. an integer of 12 bits is cast to an array of four 3-bit elements
+inline BanbaValue castTo(BanbaValue value, Type type) {
+  Value mlirValue = value;
+  if (mlirValue.getType() == type)
+    return value;
+
+  return circt::hw::BitcastOp::create(BanbaSugarScope::getBuilder(),
+                                      BanbaSugarScope::getLoc(), type,
+                                      mlirValue)
+      .getResult();
+}
+
+/// `castToInt(value)` casts `value` to an integer
+/// with as many bits as `value`.
+inline BanbaValue castToInt(BanbaValue value) {
+  Value mlirValue = value;
+  unsigned bitwidth = circt::hw::getBitWidth(mlirValue.getType());
+
+  return castTo(value, BanbaSugarScope::getBuilder().getIntegerType(bitwidth));
 }
 
 /// `comment(lines)` creates a comment
