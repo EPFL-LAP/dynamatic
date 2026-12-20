@@ -79,6 +79,24 @@ def Banba_OneHotMuxOp
   let hasVerifier = 1;
 }
 
+def Banba_IntToOneHotOp : CallerParamUnit<"int_to_one_hot"> {
+  let arguments = (ins
+      Int:$index);
+  let results = (outs
+      Int:$one_hot);
+
+  let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "IntToOneHot:",
+        "converts an index to a one-hot value.",
+        "Bit i of one_hot is 1 when index is equal to i."};
+  }];
+
+  // The verifier checks the bitwidth of 'one_hot'
+  // and the bitwidth of 'index'.
+  let hasVerifier = 1;
+}
+
 def Banba_CyclicLeftShiftOp
     : CallerParamUnit<"cyclic_left_shift",
                       [AllTypesMatch<["data", "shifted"]>]> {

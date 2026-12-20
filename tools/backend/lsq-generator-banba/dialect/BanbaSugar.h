@@ -190,6 +190,16 @@ inline BanbaValue operator>(BanbaValue lhs, BanbaValue rhs) {
       .getResult();
 }
 
+/// `a == b` creates the comparison of two integers,
+/// as a CIRCT comb.icmp operation.
+/// The result is 1 bit: 1 when `a` is equal to `b`.
+inline BanbaValue operator==(BanbaValue lhs, BanbaValue rhs) {
+  return circt::comb::ICmpOp::create(BanbaSugarScope::getBuilder(),
+                                     BanbaSugarScope::getLoc(),
+                                     circt::comb::ICmpPredicate::eq, lhs, rhs)
+      .getResult();
+}
+
 namespace BanbaSugar {
 
 /// The default CIRCT rules can result in opaque wire names,
