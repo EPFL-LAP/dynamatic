@@ -167,6 +167,26 @@ inline BanbaValue select(BanbaValue sel, BanbaValue trueValue,
       .getResult();
 }
 
+/// `zext(value, bitwidth)` extends an integer to `bitwidth` bits,
+/// by adding zeros above the most significant bit of `value`,
+/// as a CIRCT comb.concat operation.
+/// `bitwidth` must not be smaller than the bitwidth of `value`.
+/// When the two bitwidths are equal, the result is `value` itself.
+inline BanbaValue zext(BanbaValue value, unsigned bitwidth) {
+  Value inValue = value;
+  unsigned inBitwidth = inValue.getType().getIntOrFloatBitWidth();
+  assert(bitwidth >= inBitwidth && "zext target width smaller than input");
+
+  if (bitwidth == inBitwidth)
+    return value;
+
+  BanbaValue zeros(0, bitwidth - inBitwidth);
+  return circt::comb::ConcatOp::create(BanbaSugarScope::getBuilder(),
+                                       BanbaSugarScope::getLoc(), zeros,
+                                       inValue)
+      .getResult();
+}
+
 /// `comment(lines)` creates a comment
 /// inside the SystemVerilog module of the unit,
 /// as a CIRCT sv.verbatim operation.

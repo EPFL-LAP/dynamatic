@@ -94,6 +94,26 @@ void shared::FreeEntryCalcOp::constructRegion() {
       BanbaSugar::createOp<WrapSubOp>(getStQHead(),              // a
                                       getStQTail(),              // b
                                       archConfig.getStQDepth()); // modulo
+
+  unsigned ldNumFreeEntriesWidth = archConfig.getNumLoadsWidth();
+  unsigned stNumFreeEntriesWidth = archConfig.getNumStoresWidth();
+
+  BanbaValue ldDifference =
+      BanbaSugar::zext(ldWrapSub.getDifference(), ldNumFreeEntriesWidth);
+  BanbaValue stDifference =
+      BanbaSugar::zext(stWrapSub.getDifference(), stNumFreeEntriesWidth);
+
+  BanbaValue ldQDepth(archConfig.getLdQDepth(), ldNumFreeEntriesWidth);
+  BanbaValue stQDepth(archConfig.getStQDepth(), stNumFreeEntriesWidth);
+
+  BanbaSugar::comment(
+      {"head - tail is 0 for both an empty queue and a full queue.",
+       "An empty queue has all of its entries free."});
+
+  driveLdNumFreeEntries(
+      BanbaSugar::select(getLdQEmpty(), ldQDepth, ldDifference));
+  driveStNumFreeEntries(
+      BanbaSugar::select(getStQEmpty(), stQDepth, stDifference));
 }
 
 void shared::ReadyGenOp::constructRegion() {
