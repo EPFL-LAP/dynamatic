@@ -118,8 +118,29 @@ void shared::FreeEntryCalcOp::constructRegion() {
 
 void shared::ReadyGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+  ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
+  KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();
 
   setModComment(getOperation(), ModComment);
+
+  SmallVector<Value> groupReadyBits;
+  for (unsigned group = 0; group < kernelConfig.getNumGroups(); ++group) {
+    // Each constant has the bitwidth of the value that the constant
+    // is compared with.
+    BanbaValue numLoads(kernelConfig.getNumLdsPerGroup()[group],
+                        archConfig.getNumLoadsWidth());
+    BanbaValue numStores(kernelConfig.getNumStsPerGroup()[group],
+                         archConfig.getNumStoresWidth());
+
+    BanbaValue loadsFit = getLdNumFreeEntries() >= numLoads;
+    BanbaValue storesFit = getStNumFreeEntries() >= numStores;
+
+    std::string name = "group_" + std::to_string(group) + "_ready";
+    groupReadyBits.push_back(
+        BanbaSugar::createNamedWire(loadsFit & storesFit, name));
+  }
+
+  driveGroupInitReady(BanbaSugar::concatToInt(groupReadyBits));
 }
 
 void shared::PortIdxGenOp::constructRegion() {
