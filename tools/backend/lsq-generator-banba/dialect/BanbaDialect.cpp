@@ -47,6 +47,16 @@ std::optional<llvm::StringRef> banba::getOutputFile(mlir::Operation *op) {
   return fileAttr.getValue();
 }
 
+void banba::setOutputFile(mlir::Operation *op, llvm::StringRef suffix) {
+  LsqOp lsqOp = op->getParentOfType<LsqOp>();
+  llvm::StringRef lsqName = lsqOp.getKernel().getLsqName();
+
+  std::string file = ("handshake_" + lsqName + "_" + suffix + ".sv").str();
+
+  Builder builder(op->getContext());
+  op->setAttr(outputFileAttrName, builder.getStringAttr(file));
+}
+
 /// We use the attribute "banba.mod_comment"
 /// to specify the comment above the SystemVerilog module of a unit.
 static constexpr llvm::StringLiteral modCommentAttrName = "banba.mod_comment";

@@ -9,9 +9,8 @@ namespace banba {
 /// so that CIRCT can export the module as SystemVerilog.
 ///
 /// - 'modOp' is the module.
-/// - 'rtlUnitName' is the name of the RTL unit of the LSQ,
-///   e.g. "handshake_lsq_lsq1".
-void lowerToHw(mlir::ModuleOp modOp, llvm::StringRef rtlUnitName);
+/// - 'lsqName' is the name of the LSQ, e.g. "lsq1".
+void lowerToHw(mlir::ModuleOp modOp, llvm::StringRef lsqName);
 
 } // namespace banba
 

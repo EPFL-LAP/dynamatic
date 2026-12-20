@@ -89,7 +89,7 @@ int main(int argc, char **argv) {
   lsqOp.constructRegion();
 
   // 'lowerToHw' converts each Banba operation in 'module' into a hw.module.
-  banba::lowerToHw(*module, kernelConfig.getName());
+  banba::lowerToHw(*module, kernelConfig.getLsqName());
 
   // Print the module
   module->print(llvm::outs());
