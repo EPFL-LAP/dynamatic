@@ -187,6 +187,22 @@ inline BanbaValue zext(BanbaValue value, unsigned bitwidth) {
       .getResult();
 }
 
+/// `concatToInt(bits)` joins 1-bit values into one integer,
+/// as a CIRCT comb.concat operation.
+/// `bits[0]` becomes bit 0 of the integer.
+/// With a single bit, the result is the bit itself.
+inline BanbaValue concatToInt(ArrayRef<Value> bits) {
+  if (bits.size() == 1)
+    return bits[0];
+
+  SmallVector<Value> mostSignificantFirst(bits.rbegin(), bits.rend());
+
+  return circt::comb::ConcatOp::create(BanbaSugarScope::getBuilder(),
+                                       BanbaSugarScope::getLoc(),
+                                       mostSignificantFirst)
+      .getResult();
+}
+
 /// `comment(lines)` creates a comment
 /// inside the SystemVerilog module of the unit,
 /// as a CIRCT sv.verbatim operation.
