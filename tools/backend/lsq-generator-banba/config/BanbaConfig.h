@@ -1,5 +1,5 @@
-#ifndef DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_CONFIG_BANBACONFIG_H
-#define DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_CONFIG_BANBACONFIG_H
+#ifndef BANBA_CONFIG_H
+#define BANBA_CONFIG_H
 
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/Dialect.h"
@@ -18,4 +18,4 @@ using mlir::DenseI32ArrayAttr;
 #define GET_ATTRDEF_CLASSES
 #include "BanbaConfigAttrs.h.inc"
 
-#endif // DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_CONFIG_BANBACONFIG_H
+#endif // BANBA_CONFIG_H

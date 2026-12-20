@@ -1,5 +1,5 @@
-#ifndef DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_BANBADIALECT_H
-#define DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_BANBADIALECT_H
+#ifndef BANBA_DIALECT_H
+#define BANBA_DIALECT_H
 
 #include "BanbaConfig.h"
 #include "circt/Dialect/HW/HWTypes.h"
@@ -156,4 +156,4 @@ class HasNamedResultDrivers
 #define GET_OP_CLASSES
 #include "Banba.h.inc"
 
-#endif // DYNAMATIC_TOOLS_BACKEND_LSQ_GENERATOR_BANBA_BANBADIALECT_H
+#endif // BANBA_DIALECT_H
