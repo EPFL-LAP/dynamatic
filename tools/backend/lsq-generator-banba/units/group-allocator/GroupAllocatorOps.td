@@ -9,7 +9,7 @@ def BanbaShared_GroupAllocatorOp : ConfigParamUnit<"shared.group_allocator"> {
   let arguments = (ins
       ClockType:$clk,
       I1:$rst,
-      ArrayI1:$group_init_valid,
+      Int:$group_init_valid,
       Int:$ld_q_tail,
       Int:$ld_q_head,
       I1:$ld_q_empty,
@@ -17,10 +17,10 @@ def BanbaShared_GroupAllocatorOp : ConfigParamUnit<"shared.group_allocator"> {
       Int:$st_q_head,
       I1:$st_q_empty);
   let results = (outs
-      ArrayI1:$group_init_ready,
-      ArrayI1:$ld_q_allocating,
+      Int:$group_init_ready,
+      Int:$ld_q_allocating,
       Int:$num_loads,
-      ArrayI1:$st_q_allocating,
+      Int:$st_q_allocating,
       Int:$num_stores,
       ArrayInt:$store_is_older_ga,
       ArrayInt:$ld_q_port_idx,
@@ -36,7 +36,7 @@ def BanbaShared_GroupAllocatorOp : ConfigParamUnit<"shared.group_allocator"> {
       unsigned stPointerWidth = archConfig.getStPointerWidth();
       return {t.Clock(),              // clk
               t.Int(1),               // rst
-              t.Array(numGroups, 1),  // group_init_valid
+              t.Int(numGroups),       // group_init_valid
               t.Int(ldPointerWidth),  // ld_q_tail
               t.Int(ldPointerWidth),  // ld_q_head
               t.Int(1),               // ld_q_empty
@@ -56,10 +56,10 @@ def BanbaShared_GroupAllocatorOp : ConfigParamUnit<"shared.group_allocator"> {
       unsigned numStoresWidth = archConfig.getNumStoresWidth();
       unsigned ldPortIdxWidth = kernelConfig.getLdPortIdxWidth();
       unsigned stPortIdxWidth = kernelConfig.getStPortIdxWidth();
-      return {t.Array(numGroups, 1),              // group_init_ready
-              t.Array(ldQDepth, 1),               // ld_q_allocating
+      return {t.Int(numGroups),                   // group_init_ready
+              t.Int(ldQDepth),                    // ld_q_allocating
               t.Int(numLoadsWidth),               // num_loads
-              t.Array(stQDepth, 1),               // st_q_allocating
+              t.Int(stQDepth),                    // st_q_allocating
               t.Int(numStoresWidth),              // num_stores
               t.Array(ldQDepth, stQDepth),        // store_is_older_ga
               t.Array(ldQDepth, ldPortIdxWidth),  // ld_q_port_idx
@@ -120,7 +120,7 @@ def BanbaShared_ReadyGenOp : ConfigParamUnit<"shared.ready_gen"> {
       Int:$ld_num_free_entries,
       Int:$st_num_free_entries);
   let results = (outs
-      ArrayI1:$group_init_ready);
+      Int:$group_init_ready);
 
   let extraClassDeclaration = [{
     static SmallVector<Type>
@@ -138,7 +138,7 @@ def BanbaShared_ReadyGenOp : ConfigParamUnit<"shared.ready_gen"> {
                            KernelConfigAttr kernelConfig) {
       Types t(kernelConfig.getContext());
       unsigned numGroups = kernelConfig.getNumGroups();
-      return {t.Array(numGroups, 1)};  // group_init_ready
+      return {t.Int(numGroups)};  // group_init_ready
     }
   }];
 }
@@ -149,7 +149,7 @@ def BanbaShared_PortIdxGenOp : ConfigParamUnit<"shared.port_idx_gen"> {
   let summary = "Generates the port index of each newly allocated queue entry";
 
   let arguments = (ins
-      ArrayI1:$group_allocate,
+      Int:$group_allocate,
       Int:$ld_q_tail,
       Int:$st_q_tail);
   let results = (outs
@@ -164,7 +164,7 @@ def BanbaShared_PortIdxGenOp : ConfigParamUnit<"shared.port_idx_gen"> {
       unsigned numGroups = kernelConfig.getNumGroups();
       unsigned ldPointerWidth = archConfig.getLdPointerWidth();
       unsigned stPointerWidth = archConfig.getStPointerWidth();
-      return {t.Array(numGroups, 1),  // group_allocate
+      return {t.Int(numGroups),       // group_allocate
               t.Int(ldPointerWidth),  // ld_q_tail
               t.Int(stPointerWidth)}; // st_q_tail
     }
@@ -189,7 +189,7 @@ def BanbaShared_OrderMatrixGenOp : ConfigParamUnit<"shared.order_matrix_gen"> {
   let summary = "Generates the order matrix of the newly allocated group";
 
   let arguments = (ins
-      ArrayI1:$group_allocate,
+      Int:$group_allocate,
       Int:$ld_q_tail,
       Int:$st_q_tail);
   let results = (outs
@@ -203,7 +203,7 @@ def BanbaShared_OrderMatrixGenOp : ConfigParamUnit<"shared.order_matrix_gen"> {
       unsigned numGroups = kernelConfig.getNumGroups();
       unsigned ldPointerWidth = archConfig.getLdPointerWidth();
       unsigned stPointerWidth = archConfig.getStPointerWidth();
-      return {t.Array(numGroups, 1),  // group_allocate
+      return {t.Int(numGroups),       // group_allocate
               t.Int(ldPointerWidth),  // ld_q_tail
               t.Int(stPointerWidth)}; // st_q_tail
     }
@@ -226,7 +226,7 @@ def BanbaShared_NumLoadsStoresGenOp
   let summary = "Outputs the number of loads and stores of the allocating group";
 
   let arguments = (ins
-      ArrayI1:$group_allocate);
+      Int:$group_allocate);
   let results = (outs
       Int:$num_loads,
       Int:$num_stores);
@@ -237,7 +237,7 @@ def BanbaShared_NumLoadsStoresGenOp
                             KernelConfigAttr kernelConfig) {
       Types t(kernelConfig.getContext());
       unsigned numGroups = kernelConfig.getNumGroups();
-      return {t.Array(numGroups, 1)};  // group_allocate
+      return {t.Int(numGroups)};  // group_allocate
     }
 
     static SmallVector<Type>
@@ -263,8 +263,8 @@ def BanbaShared_AllocatingGenOp : ConfigParamUnit<"shared.allocating_gen"> {
       Int:$ld_q_tail,
       Int:$st_q_tail);
   let results = (outs
-      ArrayI1:$ld_q_allocating,
-      ArrayI1:$st_q_allocating);
+      Int:$ld_q_allocating,
+      Int:$st_q_allocating);
 
   let extraClassDeclaration = [{
     static SmallVector<Type>
@@ -287,8 +287,8 @@ def BanbaShared_AllocatingGenOp : ConfigParamUnit<"shared.allocating_gen"> {
       Types t(kernelConfig.getContext());
       unsigned ldQDepth = archConfig.getLdQDepth();
       unsigned stQDepth = archConfig.getStQDepth();
-      return {t.Array(ldQDepth, 1),   // ld_q_allocating
-              t.Array(stQDepth, 1)};  // st_q_allocating
+      return {t.Int(ldQDepth),   // ld_q_allocating
+              t.Int(stQDepth)};  // st_q_allocating
     }
   }];
 }

@@ -21,10 +21,6 @@ def Banba_Dialect : Dialect {
 // the exact widths and sizes are checked against the configs
 def Int : TypeAlias<AnySignlessInteger>;
 def ArrayInt : Type<CPred<"isa<circt::hw::ArrayType>($_self)">, "hw.array">;
-def ArrayI1 : Type<
-    CPred<"isa<circt::hw::ArrayType>($_self) && "
-          "cast<circt::hw::ArrayType>($_self).getElementType().isInteger(1)">,
-    "hw.array of i1">;
 def ClockType : Type<CPred<"isa<circt::seq::ClockType>($_self)">, "seq.clock">;
 
 //===----------------------------------------------------------------------===//
