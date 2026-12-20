@@ -1,0 +1,119 @@
+#ifndef BANBA_SUGAR_H
+#define BANBA_SUGAR_H
+
+#include "BanbaDialect.h"
+#include "mlir/IR/Builders.h"
+
+namespace banba {
+
+/// Banba uses a BanbaSugarScope object to allow the use of syntactic sugar.
+/// The scope object contains static getter functions to core MLIR objects,
+/// as well as Banba's config attributes,
+/// which are needed to convert to the true underlying MLIR code
+/// that the sugar implements.
+class BanbaSugarScope {
+public:
+  explicit BanbaSugarScope(mlir::Operation *op)
+      : previous(active), builder(op->getContext()), loc(op->getLoc()) {
+    // We add the one block of the region of 'op'.
+    mlir::Region &body = op->getRegion(0);
+    assert(body.empty() && "region already constructed");
+    builder.setInsertionPointToStart(&body.emplaceBlock());
+
+    // A placeholder for each output of 'op'.
+    SmallVector<Value> placeholders;
+    for (Type type : op->getResultTypes())
+      placeholders.push_back(
+          PlaceholderOp::create(builder, loc, type).getValue());
+
+    // The output operation ends the block.
+    mlir::Operation *banbaOutput = OutputOp::create(builder, loc, placeholders);
+
+    // 'builder' creates each later operation above 'banbaOutput'.
+    builder.setInsertionPoint(banbaOutput);
+
+    // The LSQ operation holds the two configs.
+    // 'op' is the LSQ operation, or is inside the LSQ operation.
+    LsqOp lsqOp = llvm::dyn_cast<LsqOp>(op);
+    if (!lsqOp)
+      lsqOp = op->getParentOfType<LsqOp>();
+    assert(lsqOp && "the operation is not inside an LSQ operation");
+
+    archConfig = lsqOp.getArch();
+    kernelConfig = lsqOp.getKernel();
+
+    active = this;
+  }
+
+  ~BanbaSugarScope() { active = previous; }
+
+  static mlir::OpBuilder &getBuilder() {
+    assert(active && "no BanbaSugarScope has been declared");
+    return active->builder;
+  }
+
+  static mlir::Location getLoc() {
+    assert(active && "no BanbaSugarScope has been declared");
+    return active->loc;
+  }
+
+  static ArchConfigAttr getArchConfig() {
+    assert(active && "no BanbaSugarScope has been declared");
+    return active->archConfig;
+  }
+
+  static KernelConfigAttr getKernelConfig() {
+    assert(active && "no BanbaSugarScope has been declared");
+    return active->kernelConfig;
+  }
+
+private:
+  /// The scope object that the static getter functions read from.
+  inline static BanbaSugarScope *active = nullptr;
+
+  /// The scope object that was in use before this one.
+  /// The destructor puts 'previous' back in use.
+  BanbaSugarScope *previous;
+
+  mlir::OpBuilder builder;
+  mlir::Location loc;
+
+  ArchConfigAttr archConfig;
+  KernelConfigAttr kernelConfig;
+};
+
+namespace BanbaSugar {
+
+/// Banba uses createOpFromConfig to create an operation in one short line,
+/// instead of the boilerplate that MLIR needs to create an operation.
+/// The types of the operation must be known from the configs alone,
+/// so that the function can create a placeholder of the correct type
+/// for each input, and pass the placeholders as the inputs of the operation.
+/// This allows an operation to be created even before its inputs exist.
+/// The named drivers of the operation later set each input to a real value.
+template <typename OpT>
+OpT createOpFromConfig() {
+  mlir::OpBuilder &builder = BanbaSugarScope::getBuilder();
+  mlir::Location loc = BanbaSugarScope::getLoc();
+  ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
+  KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();
+
+  SmallVector<Value> placeholders;
+  for (Type type : OpT::getExpectedOperandTypes(archConfig, kernelConfig))
+    placeholders.push_back(
+        PlaceholderOp::create(builder, loc, type).getValue());
+
+  SmallVector<Type> resultTypes =
+      OpT::getExpectedResultTypes(archConfig, kernelConfig);
+
+  OpT op = OpT::create(builder, loc, resultTypes, placeholders);
+
+  op.constructRegion();
+  return op;
+}
+
+} // namespace BanbaSugar
+
+} // namespace banba
+
+#endif // BANBA_SUGAR_H
