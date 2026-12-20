@@ -128,5 +128,6 @@ def PortNames : OpInterface<"PortNames"> {
 
 include "CommonOps.td"
 include "../units/lsq/LsqOp.td"
+include "../units/group-allocator/GroupAllocatorOps.td"
 
 #endif // BANBA_TD

@@ -44,7 +44,28 @@ def BanbaConfig_ArchConfigAttr : AttrDef<BanbaConfig_Dialect, "ArchConfig"> {
   let extraClassDeclaration = [{
     /// The width of a pointer into the load queue
     unsigned getLdPointerWidth() const {
-      return ::llvm::Log2_32_Ceil(getLdQDepth());
+      return Log2_32_Ceil(getLdQDepth());
+    }
+
+    /// The width of a pointer into the store queue
+    unsigned getStPointerWidth() const {
+      return Log2_32_Ceil(getStQDepth());
+    }
+
+    /// The required bitwidth for the maximum number of loads
+    /// that a group can allocate.
+    /// For a load queue of depth N,
+    /// the number of loads has N+1 possible values: 0 to N, inclusive of both.
+    unsigned getNumLoadsWidth() const {
+      return Log2_32_Ceil(getLdQDepth() + 1);
+    }
+
+    /// The required bitwidth for the maximum number of stores
+    /// that a group can allocate.
+    /// For a store queue of depth N,
+    /// the number of stores has N+1 possible values: 0 to N, inclusive of both.
+    unsigned getNumStoresWidth() const {
+      return Log2_32_Ceil(getStQDepth() + 1);
     }
   }];
 }
@@ -73,6 +94,31 @@ def BanbaConfig_KernelConfigAttr
       ArrayRefParameter<"DenseI32ArrayAttr">:$stPortIdx);
   // Print each value together with its name
   let assemblyFormat = "`<` struct(params) `>`";
+
+  // Values derived from the fields above
+  let extraClassDeclaration = [{
+    /// The required bitwidth for the index of a load port.
+    ///
+    /// With a single load port, the port index is redundant,
+    /// as every load queue entry belongs to that port.
+    /// However, MLIR is annoying when an input or output
+    /// is only sometimes present.
+    /// We therefore still keep the port index as a 1-bit signal,
+    /// which is always 0 and is never used, rather than removing it.
+    /// This strategy is used in general in Banba,
+    /// allowing affected units to have a fixed interface
+    /// of inputs and outputs.
+    unsigned getLdPortIdxWidth() const {
+      return std::max(1u, Log2_32_Ceil(getNumLdPorts()));
+    }
+
+    /// The required bitwidth for the index of a store port.
+    /// As with the load port index,
+    /// the store port index is still 1 bit with a single store port.
+    unsigned getStPortIdxWidth() const {
+      return std::max(1u, Log2_32_Ceil(getNumStPorts()));
+    }
+  }];
 }
 
 #endif // BANBA_CONFIG_TD
