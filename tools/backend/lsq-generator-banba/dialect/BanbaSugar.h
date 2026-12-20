@@ -280,6 +280,24 @@ inline BanbaValue zext(BanbaValue value, unsigned bitwidth) {
       .getResult();
 }
 
+/// `trunc(value, bitwidth)` keeps the lowest `bitwidth` bits of an integer,
+/// as a CIRCT comb.extract operation.
+/// `bitwidth` must not be larger than the bitwidth of `value`.
+/// When the two bitwidths are equal, the result is `value` itself.
+inline BanbaValue trunc(BanbaValue value, unsigned bitwidth) {
+  Value inValue = value;
+  unsigned inBitwidth = inValue.getType().getIntOrFloatBitWidth();
+  assert(bitwidth <= inBitwidth && "trunc target width larger than input");
+
+  if (bitwidth == inBitwidth)
+    return value;
+
+  return circt::comb::ExtractOp::create(BanbaSugarScope::getBuilder(),
+                                        BanbaSugarScope::getLoc(), inValue, 0,
+                                        bitwidth)
+      .getResult();
+}
+
 /// `concatToInt(parts)` joins integers into one integer,
 /// as a CIRCT comb.concat operation.
 /// `parts[0]` becomes the least significant bits of the integer.

@@ -58,6 +58,64 @@ void WrapSubOp::constructRegion() {
   }
 }
 
+LogicalResult WrapAddOp::verify() {
+  // A queue with fewer than 2 entries has no pointer to add to.
+  if (getModulo() < 2)
+    return emitOpError() << "modulo must be at least 2, got " << getModulo();
+
+  // A pointer of a queue with 'modulo' entries has clog2('modulo') bits.
+  unsigned expected = llvm::Log2_32_Ceil(getModulo());
+
+  // We only check 'a':
+  // MLIR already checks that 'b' and 'sum' have the type of 'a'.
+  if (cast<IntegerType>(getA().getType()).getWidth() != expected)
+    return emitOpError() << "a must be clog2(modulo = " << getModulo()
+                         << ") = " << expected << " bits";
+
+  return success();
+}
+
+void WrapAddOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
+
+  std::string moduloLine =
+      "Here, the modulo is " + std::to_string(getModulo()) + ".";
+  appendToModComment(getOperation(), moduloLine);
+
+  BanbaValue a = getA();
+  BanbaValue b = getB();
+  unsigned modulo = getModulo();
+
+  if (llvm::isPowerOf2_32(modulo)) {
+    BanbaSugar::comment(
+        {"The modulo is a power of two,", "so the addition wraps by itself."});
+
+    driveSum(a + b);
+  } else {
+    BanbaSugar::comment(
+        {"The modulo is not a power of two.",
+         "a + b can need one more bit than a pointer,",
+         "so a and b are extended by one bit before the addition.",
+         "If a + b is larger than or equal to the modulo,",
+         "the sum is a + b - modulo."});
+
+    unsigned bitwidth = llvm::Log2_32_Ceil(modulo);
+
+    BanbaValue wideSum =
+        BanbaSugar::zext(a, bitwidth + 1) + BanbaSugar::zext(b, bitwidth + 1);
+
+    BanbaValue moduloConstant(modulo, bitwidth + 1);
+    BanbaValue wraps = wideSum >= moduloConstant;
+
+    BanbaValue wideResult =
+        BanbaSugar::select(wraps, wideSum - moduloConstant, wideSum);
+
+    driveSum(BanbaSugar::trunc(wideResult, bitwidth));
+  }
+}
+
 LogicalResult WrapAddConstOp::verify() {
   // A queue with fewer than 2 entries has no pointer to add to.
   if (getModulo() < 2)
