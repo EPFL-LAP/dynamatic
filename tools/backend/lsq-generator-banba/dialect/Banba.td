@@ -183,5 +183,6 @@ include "CommonOps.td"
 include "../units/caller-param/CallerParamOps.td"
 include "../units/lsq/LsqOp.td"
 include "../units/group-allocator/GroupAllocatorOps.td"
+include "../units/load-queue/LoadQueueOps.td"
 
 #endif // BANBA_TD
