@@ -80,6 +80,14 @@ std::optional<SmallVector<StringRef>> banba::getModComment(Operation *op) {
   return lines;
 }
 
+void banba::appendToModComment(Operation *op, StringRef line) {
+  std::optional<SmallVector<StringRef>> lines = getModComment(op);
+  assert(lines && "the operation has no module comment to append to");
+
+  lines->push_back(line);
+  setModComment(op, *lines);
+}
+
 //===----------------------------------------------------------------------===//
 // Drivers
 //===----------------------------------------------------------------------===//
