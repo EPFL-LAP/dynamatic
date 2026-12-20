@@ -28,11 +28,15 @@ void PortDecodeOp::constructRegion() {
         {"Each entry has an IntToOneHot unit,",
          "which converts the port index of the entry to a one-hot value."});
 
+    SharedModuleKey intToOneHotModuleKey = newSharedModuleKey();
+
     SmallVector<Value> oneHots;
     for (unsigned i = 0; i < numEntries; ++i) {
       IntToOneHotOp intToOneHot =
           BanbaSugar::createOp<IntToOneHotOp>(oneHotType, // type of one_hot
                                               entryPortIdx[i]); // index
+
+      setSharedModule(intToOneHot, intToOneHotModuleKey);
 
       oneHots.push_back(BanbaSugar::createNamedWire(
           intToOneHot.getOneHot(), "port_one_hot_" + std::to_string(i)));
@@ -58,11 +62,15 @@ void PayloadMuxOp::constructRegion() {
                        "which selects one of the port payloads",
                        "with the one-hot port index of the entry."});
 
+  SharedModuleKey oneHotMuxModuleKey = newSharedModuleKey();
+
   SmallVector<Value> entryPayloads;
   for (unsigned i = 0; i < numEntries; ++i) {
     OneHotMuxOp mux =
         BanbaSugar::createOp<OneHotMuxOp>(entryPortIdxOneHot[i], // one_hot_sel
                                           portPayload);          // inputs
+
+    setSharedModule(mux, oneHotMuxModuleKey);
 
     entryPayloads.push_back(BanbaSugar::createNamedWire(
         mux.getSelected(), "entry_payload_" + std::to_string(i)));
@@ -204,6 +212,8 @@ void ArbitrationOp::constructRegion() {
          "Each port picks the oldest entry of its column",
          "(CyclicPriorityMasking, starting from the head)."});
 
+    SharedModuleKey cyclicPriorityMaskingModuleKey = newSharedModuleKey();
+
     SmallVector<Value> oldestOfEachPort;
     for (unsigned port = 0; port < numPorts; ++port) {
       SmallVector<Value> columnBits;
@@ -218,6 +228,8 @@ void ArbitrationOp::constructRegion() {
           BanbaSugar::createOp<CyclicPriorityMaskingOp>(
               column,           // input
               queueHeadOneHot); // head_one_hot
+
+      setSharedModule(cyclicPriorityMasking, cyclicPriorityMaskingModuleKey);
 
       oldestOfEachPort.push_back(BanbaSugar::createNamedWire(
           cyclicPriorityMasking.getMasked(),
