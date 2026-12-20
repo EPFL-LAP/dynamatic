@@ -58,6 +58,71 @@ void WrapSubOp::constructRegion() {
   }
 }
 
+LogicalResult WrapAddConstOp::verify() {
+  // A queue with fewer than 2 entries has no pointer to add to.
+  if (getModulo() < 2)
+    return emitOpError() << "modulo must be at least 2, got " << getModulo();
+
+  // A constant of 'modulo' or more is a full turn of the queue or more.
+  if (getConstant() >= getModulo())
+    return emitOpError() << "constant " << getConstant()
+                         << " must be smaller than modulo " << getModulo();
+
+  // A pointer of a queue with 'modulo' entries has clog2('modulo') bits.
+  unsigned expected = llvm::Log2_32_Ceil(getModulo());
+
+  // We only check 'a':
+  // MLIR already checks that 'sum' has the type of 'a'.
+  if (cast<IntegerType>(getA().getType()).getWidth() != expected)
+    return emitOpError() << "a must be clog2(modulo = " << getModulo()
+                         << ") = " << expected << " bits";
+
+  return success();
+}
+
+void WrapAddConstOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
+
+  std::string constantLine =
+      "Here, the constant is " + std::to_string(getConstant()) + ".";
+  appendToModComment(getOperation(), constantLine);
+
+  std::string moduloLine =
+      "And the modulo is " + std::to_string(getModulo()) + ".";
+  appendToModComment(getOperation(), moduloLine);
+
+  BanbaValue a = getA();
+  unsigned constant = getConstant();
+  unsigned modulo = getModulo();
+  unsigned bitwidth = llvm::Log2_32_Ceil(modulo);
+
+  BanbaValue sum = a + BanbaValue(constant, bitwidth);
+
+  if (llvm::isPowerOf2_32(modulo)) {
+    BanbaSugar::comment(
+        {"The modulo is a power of two,", "so the addition wraps by itself."});
+
+    driveSum(sum);
+  } else {
+    BanbaSugar::comment(
+        {"The modulo is not a power of two.",
+         "If a + constant is smaller than the modulo, the sum is a + constant.",
+         "If a + constant is larger than or equal to the modulo,",
+         "the sum is a + constant - modulo.",
+         "Since both the constant and the modulo are constants,",
+         "we calculate modulo - constant in advance,",
+         "and then act based on the value of a directly:",
+         "if a >= modulo - constant, the sum is a - (modulo - constant)."});
+
+    BanbaValue wrapThreshold(modulo - constant, bitwidth);
+    BanbaValue wraps = a >= wrapThreshold;
+
+    driveSum(BanbaSugar::select(wraps, a - wrapThreshold, sum));
+  }
+}
+
 void OrReduceOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
