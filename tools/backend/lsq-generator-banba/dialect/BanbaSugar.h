@@ -155,27 +155,6 @@ private:
   Value value;
 };
 
-/// Banba uses a BanbaReg object for a register.
-/// The input of a register can depend on the output of the register,
-/// e.g. the next value of a pointer is worked out from the pointer.
-/// So a register is created before its input exists,
-/// in the same way as a unit that is created with createOpFromConfig:
-/// - `BanbaSugar::createReg` creates the register,
-///   with a placeholder as the input of the register.
-/// - `getValue` is the output of the register.
-/// - `driveNext` later sets the input of the register to a real value.
-class BanbaReg {
-public:
-  explicit BanbaReg(circt::seq::CompRegOp reg) : reg(reg) {}
-
-  BanbaValue getValue() { return reg.getData(); }
-
-  void driveNext(Value next) { driveOperand(reg.getOperation(), 0, next); }
-
-private:
-  circt::seq::CompRegOp reg;
-};
-
 /// `a & b` creates the AND of two integers, as a CIRCT comb.and operation.
 inline BanbaValue operator&(BanbaValue lhs, BanbaValue rhs) {
   return circt::comb::AndOp::create(BanbaSugarScope::getBuilder(),
@@ -241,6 +220,16 @@ inline BanbaValue operator==(BanbaValue lhs, BanbaValue rhs) {
   return circt::comb::ICmpOp::create(BanbaSugarScope::getBuilder(),
                                      BanbaSugarScope::getLoc(),
                                      circt::comb::ICmpPredicate::eq, lhs, rhs)
+      .getResult();
+}
+
+/// `a != b` creates the comparison of two integers,
+/// as a CIRCT comb.icmp operation.
+/// The result is 1 bit: 1 when `a` is not equal to `b`.
+inline BanbaValue operator!=(BanbaValue lhs, BanbaValue rhs) {
+  return circt::comb::ICmpOp::create(BanbaSugarScope::getBuilder(),
+                                     BanbaSugarScope::getLoc(),
+                                     circt::comb::ICmpPredicate::ne, lhs, rhs)
       .getResult();
 }
 
@@ -365,32 +354,6 @@ inline BanbaValue zeroValue(Type type) {
   return castTo(BanbaValue(0, bitwidth), type);
 }
 
-/// `createReg(clk, rst, resetValue, name)` creates a register,
-/// as a CIRCT seq.compreg operation.
-/// - The register takes its next value at each rising edge of `clk`.
-/// - When `rst` is 1 at a rising edge of `clk`,
-///   the register takes `resetValue` instead.
-/// - The register has the type of `resetValue`.
-/// - `name` is the name of the register in the SystemVerilog.
-/// - The input of the register is a placeholder,
-///   until `driveNext` sets the next value of the register.
-inline BanbaReg createReg(Value clk, Value rst, BanbaValue resetValue,
-                          StringRef name) {
-  mlir::OpBuilder &builder = BanbaSugarScope::getBuilder();
-  mlir::Location loc = BanbaSugarScope::getLoc();
-
-  Value mlirResetValue = resetValue;
-  Value placeholder =
-      PlaceholderOp::create(builder, loc, mlirResetValue.getType()).getValue();
-
-  return BanbaReg(circt::seq::CompRegOp::create(builder, loc,
-                                                placeholder,    // input
-                                                clk,            // clk
-                                                rst,            // reset
-                                                mlirResetValue, // resetValue
-                                                name));         // name
-}
-
 /// `comment(lines)` creates a comment
 /// inside the SystemVerilog module of the unit,
 /// as a CIRCT sv.verbatim operation.
@@ -454,6 +417,65 @@ OpT createOpFromConfig() {
 
   op.constructRegion();
   return op;
+}
+
+} // namespace BanbaSugar
+
+/// Banba uses a BanbaReg object for a register.
+/// The input of a register can depend on the output of the register,
+/// e.g. the next value of a pointer is worked out from the pointer.
+/// So a register is created before its input exists,
+/// in the same way as a unit that is created with createOpFromConfig:
+/// - `BanbaSugar::createReg` creates the register,
+///   with a placeholder as the input of the register.
+/// - `getValue` is the output of the register.
+/// - `driveNext` later sets the input of the register to a real value.
+///   The real value gets a named wire, `<name>_next`.
+class BanbaReg {
+public:
+  BanbaReg(circt::seq::CompRegOp reg, StringRef name) : reg(reg), name(name) {}
+
+  BanbaValue getValue() { return reg.getData(); }
+
+  void driveNext(Value next) {
+    driveOperand(reg.getOperation(), 0,
+                 BanbaSugar::createNamedWire(next, name + "_next"));
+  }
+
+private:
+  circt::seq::CompRegOp reg;
+
+  /// The name of the register in the SystemVerilog.
+  std::string name;
+};
+
+namespace BanbaSugar {
+
+/// `createReg(clk, rst, resetValue, name)` creates a register,
+/// as a CIRCT seq.compreg operation.
+/// - The register takes its next value at each rising edge of `clk`.
+/// - When `rst` is 1 at a rising edge of `clk`,
+///   the register takes `resetValue` instead.
+/// - The register has the type of `resetValue`.
+/// - `name` is the name of the register in the SystemVerilog.
+/// - The input of the register is a placeholder,
+///   until `driveNext` sets the next value of the register.
+inline BanbaReg createReg(Value clk, Value rst, BanbaValue resetValue,
+                          StringRef name) {
+  mlir::OpBuilder &builder = BanbaSugarScope::getBuilder();
+  mlir::Location loc = BanbaSugarScope::getLoc();
+
+  Value mlirResetValue = resetValue;
+  Value placeholder =
+      PlaceholderOp::create(builder, loc, mlirResetValue.getType()).getValue();
+
+  return BanbaReg(circt::seq::CompRegOp::create(builder, loc,
+                                                placeholder,    // input
+                                                clk,            // clk
+                                                rst,            // reset
+                                                mlirResetValue, // resetValue
+                                                name),          // name
+                  name);
 }
 
 } // namespace BanbaSugar

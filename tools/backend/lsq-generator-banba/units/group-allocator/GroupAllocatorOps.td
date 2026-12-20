@@ -378,4 +378,52 @@ def BanbaShared_AllocatingGenOp : ConfigParamUnit<"shared.allocating_gen"> {
   }];
 }
 
+def BanbaShared_GaFifoOp : ConfigParamUnit<"shared.ga_fifo"> {
+  let cppNamespace = "::banba::shared";
+
+  let arguments = (ins
+      ClockType:$clk,
+      I1:$rst,
+      Int:$group_init_valid,
+      Int:$group_allocate);
+  let results = (outs
+      Int:$group_init_ready,
+      Int:$buffered_group_init_valid);
+
+  let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "Group Allocator FIFO:",
+        "stores group allocation tokens,",
+        "represented as a one-hot encoding of the group to allocate.",
+        "",
+        "A group can only allocate when the load queue has space",
+        "for the loads of the group,",
+        "and the store queue has space for the stores of the group.",
+        "The FIFO (FifoBreakR) allows the LSQ to accept",
+        "a group allocation token while the group cannot yet allocate.",
+        "The token leaves the FIFO once the group can eventually",
+        "allocate into the load and store queues."};
+
+    static SmallVector<Type>
+    getExpectedOperandTypes(ArchConfigAttr archConfig,
+                            KernelConfigAttr kernelConfig) {
+      Types t(kernelConfig.getContext());
+      unsigned numGroups = kernelConfig.getNumGroups();
+      return {t.Clock(),          // clk
+              t.Int(1),           // rst
+              t.Int(numGroups),   // group_init_valid
+              t.Int(numGroups)};  // group_allocate
+    }
+
+    static SmallVector<Type>
+    getExpectedResultTypes(ArchConfigAttr archConfig,
+                           KernelConfigAttr kernelConfig) {
+      Types t(kernelConfig.getContext());
+      unsigned numGroups = kernelConfig.getNumGroups();
+      return {t.Int(numGroups),   // group_init_ready
+              t.Int(numGroups)};  // buffered_group_init_valid
+    }
+  }];
+}
+
 #endif // BANBA_GROUP_ALLOCATOR_OPS_TD
