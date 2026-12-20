@@ -185,5 +185,6 @@ include "../units/lsq/LsqOp.td"
 include "../units/group-allocator/GroupAllocatorOps.td"
 include "../units/load-queue/LoadQueueOps.td"
 include "../units/store-queue/StoreQueueOps.td"
+include "../units/order-matrix/OrderMatrixOps.td"
 
 #endif // BANBA_TD
