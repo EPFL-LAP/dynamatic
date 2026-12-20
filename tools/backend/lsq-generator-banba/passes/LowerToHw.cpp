@@ -359,18 +359,13 @@ static void handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
     replaceWithInst(builder, op, hwMod, moduleName, lsqName);
 }
 
-void banba::lowerToHw(ModuleOp modOp, StringRef rtlUnitName) {
+void banba::lowerToHw(ModuleOp modOp, StringRef lsqName) {
   OpBuilder builder(modOp.getContext());
-
-  // 'lsqName' is 'rtlUnitName' without "handshake_lsq_" at the start.
-  // e.g. "handshake_lsq_lsq1" becomes "lsq1"
-  StringRef lsqName = rtlUnitName;
-  lsqName.consume_front("handshake_lsq_");
 
   // 'baseOutputFile' is the SystemVerilog file of each Banba operation
   // that does not specify a SystemVerilog file.
-  // e.g. with 'lsqName' "lsq1", "handshake_lsq1_lsq.sv"
-  std::string baseOutputFile = ("handshake_" + lsqName + "_lsq.sv").str();
+  // e.g. with 'lsqName' "lsq1", "handshake_lsq1.sv"
+  std::string baseOutputFile = ("handshake_" + lsqName + ".sv").str();
 
   llvm::StringMap<unsigned> counts;
   for (Operation &op : llvm::make_early_inc_range(*modOp.getBody()))

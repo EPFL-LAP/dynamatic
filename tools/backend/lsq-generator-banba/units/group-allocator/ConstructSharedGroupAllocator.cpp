@@ -8,6 +8,7 @@ void shared::GroupAllocatorOp::constructRegion() {
   ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
 
   setModComment(getOperation(), ModComment);
+  setOutputFile(getOperation(), "group_allocator");
 
   shared::FreeEntryCalcOp freeEntryCalc =
       BanbaSugar::createOpFromConfig<shared::FreeEntryCalcOp>();

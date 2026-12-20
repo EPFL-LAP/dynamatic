@@ -123,6 +123,15 @@ def BanbaConfig_KernelConfigAttr
     unsigned getStPortIdxWidth() const {
       return std::max(1u, Log2_32_Ceil(getNumStPorts()));
     }
+
+    /// The name of the LSQ:
+    /// 'name' without "handshake_lsq_" at the start.
+    /// e.g. "handshake_lsq_lsq1" becomes "lsq1"
+    llvm::StringRef getLsqName() const {
+      llvm::StringRef lsqName = getName();
+      lsqName.consume_front("handshake_lsq_");
+      return lsqName;
+    }
   }];
 }
 
