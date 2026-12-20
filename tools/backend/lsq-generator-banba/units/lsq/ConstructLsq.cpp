@@ -15,6 +15,12 @@ void LsqOp::constructRegion() {
   shared::StoreQueueOp storeQueue =
       BanbaSugar::createOpFromConfig<shared::StoreQueueOp>();
 
+  shared::OrderMatrixOp orderMatrix =
+      BanbaSugar::createOpFromConfig<shared::OrderMatrixOp>();
+
+  BanbaValue ldQAllocating = BanbaSugar::createNamedWire(
+      groupAllocator.getLdQAllocating(), "ld_q_allocating");
+
   groupAllocator.driveClk(getClk());
   groupAllocator.driveRst(getRst());
   groupAllocator.driveGroupInitValid(getGroupInitValid());
@@ -33,8 +39,7 @@ void LsqOp::constructRegion() {
 
   loadQueue.driveClk(getClk());
   loadQueue.driveRst(getRst());
-  loadQueue.driveLdQAllocating(BanbaSugar::createNamedWire(
-      groupAllocator.getLdQAllocating(), "ld_q_allocating"));
+  loadQueue.driveLdQAllocating(ldQAllocating);
   loadQueue.driveNumLoads(
       BanbaSugar::createNamedWire(groupAllocator.getNumLoads(), "num_loads"));
   loadQueue.driveLdQPortIdxGa(BanbaSugar::createNamedWire(
@@ -49,6 +54,14 @@ void LsqOp::constructRegion() {
   storeQueue.driveStQPortIdxGa(BanbaSugar::createNamedWire(
       groupAllocator.getStQPortIdx(), "st_q_port_idx_ga"));
   storeQueue.driveWrRespValid(getWrRespValid());
+
+  orderMatrix.driveClk(getClk());
+  orderMatrix.driveRst(getRst());
+  orderMatrix.driveLdQAllocating(ldQAllocating);
+  orderMatrix.driveStoreIsOlderGa(BanbaSugar::createNamedWire(
+      groupAllocator.getStoreIsOlderGa(), "store_is_older_ga"));
+  orderMatrix.driveStQIsAllocated(BanbaSugar::createNamedWire(
+      storeQueue.getStQIsAllocated(), "st_q_is_allocated"));
 
   driveGroupInitReady(groupAllocator.getGroupInitReady());
 }

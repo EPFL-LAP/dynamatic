@@ -16,6 +16,7 @@ add_mlir_library(BanbaDialect
   units/group-allocator/ConstructSharedGroupAllocator.cpp
   units/load-queue/ConstructSharedLoadQueue.cpp
   units/store-queue/ConstructSharedStoreQueue.cpp
+  units/order-matrix/ConstructSharedOrderMatrix.cpp
   passes/LowerToHw.cpp
 
   DEPENDS
