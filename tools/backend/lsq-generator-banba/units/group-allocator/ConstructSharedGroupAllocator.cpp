@@ -5,4 +5,76 @@ using namespace banba;
 
 void shared::GroupAllocatorOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+
+  shared::FreeEntryCalcOp freeEntryCalc =
+      BanbaSugar::createOpFromConfig<shared::FreeEntryCalcOp>();
+
+  shared::ReadyGenOp readyGen =
+      BanbaSugar::createOpFromConfig<shared::ReadyGenOp>();
+
+  shared::PortIdxGenOp portIdxGen =
+      BanbaSugar::createOpFromConfig<shared::PortIdxGenOp>();
+
+  shared::OrderMatrixGenOp orderMatrixGen =
+      BanbaSugar::createOpFromConfig<shared::OrderMatrixGenOp>();
+
+  shared::NumLoadsStoresGenOp numLoadsStoresGen =
+      BanbaSugar::createOpFromConfig<shared::NumLoadsStoresGenOp>();
+
+  shared::AllocatingGenOp allocatingGen =
+      BanbaSugar::createOpFromConfig<shared::AllocatingGenOp>();
+
+  freeEntryCalc.driveLdQHead(getLdQHead());
+  freeEntryCalc.driveLdQTail(getLdQTail());
+  freeEntryCalc.driveStQHead(getStQHead());
+  freeEntryCalc.driveStQTail(getStQTail());
+  freeEntryCalc.driveLdQEmpty(getLdQEmpty());
+  freeEntryCalc.driveStQEmpty(getStQEmpty());
+
+  readyGen.driveLdNumFreeEntries(freeEntryCalc.getLdNumFreeEntries());
+  readyGen.driveStNumFreeEntries(freeEntryCalc.getStNumFreeEntries());
+
+  portIdxGen.driveLdQTail(getLdQTail());
+  portIdxGen.driveStQTail(getStQTail());
+
+  orderMatrixGen.driveLdQTail(getLdQTail());
+  orderMatrixGen.driveStQTail(getStQTail());
+
+  allocatingGen.driveNumLoads(numLoadsStoresGen.getNumLoads());
+  allocatingGen.driveNumStores(numLoadsStoresGen.getNumStores());
+  allocatingGen.driveLdQTail(getLdQTail());
+  allocatingGen.driveStQTail(getStQTail());
+
+  driveGroupInitReady(readyGen.getGroupInitReady());
+  driveLdQAllocating(allocatingGen.getLdQAllocating());
+  driveNumLoads(numLoadsStoresGen.getNumLoads());
+  driveStQAllocating(allocatingGen.getStQAllocating());
+  driveNumStores(numLoadsStoresGen.getNumStores());
+  driveStoreIsOlderGa(orderMatrixGen.getStoreIsOlderGa());
+  driveLdQPortIdx(portIdxGen.getLdQPortIdx());
+  driveStQPortIdx(portIdxGen.getStQPortIdx());
+}
+
+void shared::FreeEntryCalcOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+}
+
+void shared::ReadyGenOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+}
+
+void shared::PortIdxGenOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+}
+
+void shared::OrderMatrixGenOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+}
+
+void shared::NumLoadsStoresGenOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+}
+
+void shared::AllocatingGenOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
 }
