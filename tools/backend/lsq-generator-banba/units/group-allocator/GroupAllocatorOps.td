@@ -263,6 +263,11 @@ def BanbaShared_OrderMatrixGenOp : ConfigParamUnit<"shared.order_matrix_gen"> {
         "then CyclicLeftShift it twice, by st_q_tail and ld_q_tail,",
         "to match the partial order matrix with the LSQ's main order matrix."};
 
+    static constexpr StringRef ZeroModComment[] = {
+        "Order Matrix Generation:",
+        "no load of any group has a store before it in its group,",
+        "so the partial order matrix is zero."};
+
     static SmallVector<Type>
     getExpectedOperandTypes(ArchConfigAttr archConfig,
                             KernelConfigAttr kernelConfig) {
