@@ -184,5 +184,6 @@ include "../units/caller-param/CallerParamOps.td"
 include "../units/lsq/LsqOp.td"
 include "../units/group-allocator/GroupAllocatorOps.td"
 include "../units/load-queue/LoadQueueOps.td"
+include "../units/store-queue/StoreQueueOps.td"
 
 #endif // BANBA_TD

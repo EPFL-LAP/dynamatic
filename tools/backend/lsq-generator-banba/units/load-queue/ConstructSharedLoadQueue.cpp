@@ -46,11 +46,14 @@ void shared::LoadQueueOp::constructRegion() {
 
   BanbaValue numLoads = BanbaSugar::trunc(getNumLoads(), ldPointerWidth);
 
-  BanbaSugar::comment(
-      {"With a depth that is a power of two,",
-       "num_loads has one more bit than a pointer, to hold the depth itself.",
-       "Advancing by the depth is advancing by 0,",
-       "so the highest bit of num_loads is dropped before the addition."});
+  if (llvm::isPowerOf2_32(ldQDepth)) {
+    BanbaSugar::comment(
+        {"The depth is a power of two,",
+         "so num_loads has one more bit than a pointer,",
+         "to hold the depth itself.",
+         "Advancing by the depth is advancing by 0,",
+         "so the highest bit of num_loads is dropped before the addition."});
+  }
 
   WrapAddOp tailWrapAdd = BanbaSugar::createOp<WrapAddOp>(tail,      // a
                                                           numLoads,  // b
