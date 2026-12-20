@@ -1,10 +1,7 @@
 #ifndef BANBA_LSQ_OP_TD
 #define BANBA_LSQ_OP_TD
 
-def Banba_LsqOp : Op<Banba_Dialect, "lsq",
-    [ExpectedTypes, GraphRegion, HasNamedOperandDrivers, HasNamedResultDrivers,
-     DeclareOpInterfaceMethods<PortNames>,
-     DeclareOpInterfaceMethods<ConstructsRegion>]> {
+def Banba_LsqOp : ConfigParamUnit<"lsq"> {
   let summary = "An LSQ";
 
   let arguments = (ins
@@ -48,8 +45,6 @@ def Banba_LsqOp : Op<Banba_Dialect, "lsq",
       Int:$wr_req_data,
       I1:$wr_resp_ready,
       I1:$empty);
-
-  let regions = (region SizedRegion<1>:$body);
 
   let assemblyFormat =
       "`arch` `=` $arch `,` `kernel` `=` $kernel `(` operands `)` attr-dict "

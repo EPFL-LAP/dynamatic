@@ -1,11 +1,7 @@
 #ifndef BANBA_GROUP_ALLOCATOR_OPS_TD
 #define BANBA_GROUP_ALLOCATOR_OPS_TD
 
-def BanbaShared_GroupAllocatorOp
-    : Op<Banba_Dialect, "shared.group_allocator",
-    [ExpectedTypes, GraphRegion, HasNamedOperandDrivers, HasNamedResultDrivers,
-     DeclareOpInterfaceMethods<PortNames>,
-     DeclareOpInterfaceMethods<ConstructsRegion>]> {
+def BanbaShared_GroupAllocatorOp : ConfigParamUnit<"shared.group_allocator"> {
   let cppNamespace = "::banba::shared";
 
   let summary = "The group allocator of an LSQ with shared queues";
@@ -29,8 +25,6 @@ def BanbaShared_GroupAllocatorOp
       ArrayInt:$store_is_older_ga,
       ArrayInt:$ld_q_port_idx,
       ArrayInt:$st_q_port_idx);
-
-  let regions = (region SizedRegion<1>:$body);
 
   let extraClassDeclaration = [{
     static SmallVector<Type>
@@ -74,11 +68,7 @@ def BanbaShared_GroupAllocatorOp
   }];
 }
 
-def BanbaShared_FreeEntryCalcOp
-    : Op<Banba_Dialect, "shared.free_entry_calc",
-    [ExpectedTypes, GraphRegion, HasNamedOperandDrivers, HasNamedResultDrivers,
-     DeclareOpInterfaceMethods<PortNames>,
-     DeclareOpInterfaceMethods<ConstructsRegion>]> {
+def BanbaShared_FreeEntryCalcOp : ConfigParamUnit<"shared.free_entry_calc"> {
   let cppNamespace = "::banba::shared";
 
   let summary = "Calculates the number of free entries in each queue";
@@ -93,8 +83,6 @@ def BanbaShared_FreeEntryCalcOp
   let results = (outs
       Int:$ld_num_free_entries,
       Int:$st_num_free_entries);
-
-  let regions = (region SizedRegion<1>:$body);
 
   let extraClassDeclaration = [{
     static SmallVector<Type>
@@ -123,11 +111,7 @@ def BanbaShared_FreeEntryCalcOp
   }];
 }
 
-def BanbaShared_ReadyGenOp
-    : Op<Banba_Dialect, "shared.ready_gen",
-    [ExpectedTypes, GraphRegion, HasNamedOperandDrivers, HasNamedResultDrivers,
-     DeclareOpInterfaceMethods<PortNames>,
-     DeclareOpInterfaceMethods<ConstructsRegion>]> {
+def BanbaShared_ReadyGenOp : ConfigParamUnit<"shared.ready_gen"> {
   let cppNamespace = "::banba::shared";
 
   let summary = "Checks, for each group, if both queues have enough free entries";
@@ -137,8 +121,6 @@ def BanbaShared_ReadyGenOp
       Int:$st_num_free_entries);
   let results = (outs
       ArrayI1:$group_init_ready);
-
-  let regions = (region SizedRegion<1>:$body);
 
   let extraClassDeclaration = [{
     static SmallVector<Type>
@@ -161,11 +143,7 @@ def BanbaShared_ReadyGenOp
   }];
 }
 
-def BanbaShared_PortIdxGenOp
-    : Op<Banba_Dialect, "shared.port_idx_gen",
-    [ExpectedTypes, GraphRegion, HasNamedOperandDrivers, HasNamedResultDrivers,
-     DeclareOpInterfaceMethods<PortNames>,
-     DeclareOpInterfaceMethods<ConstructsRegion>]> {
+def BanbaShared_PortIdxGenOp : ConfigParamUnit<"shared.port_idx_gen"> {
   let cppNamespace = "::banba::shared";
 
   let summary = "Generates the port index of each newly allocated queue entry";
@@ -177,8 +155,6 @@ def BanbaShared_PortIdxGenOp
   let results = (outs
       ArrayInt:$ld_q_port_idx,
       ArrayInt:$st_q_port_idx);
-
-  let regions = (region SizedRegion<1>:$body);
 
   let extraClassDeclaration = [{
     static SmallVector<Type>
@@ -207,11 +183,7 @@ def BanbaShared_PortIdxGenOp
   }];
 }
 
-def BanbaShared_OrderMatrixGenOp
-    : Op<Banba_Dialect, "shared.order_matrix_gen",
-    [ExpectedTypes, GraphRegion, HasNamedOperandDrivers, HasNamedResultDrivers,
-     DeclareOpInterfaceMethods<PortNames>,
-     DeclareOpInterfaceMethods<ConstructsRegion>]> {
+def BanbaShared_OrderMatrixGenOp : ConfigParamUnit<"shared.order_matrix_gen"> {
   let cppNamespace = "::banba::shared";
 
   let summary = "Generates the order matrix of the newly allocated group";
@@ -222,8 +194,6 @@ def BanbaShared_OrderMatrixGenOp
       Int:$st_q_tail);
   let results = (outs
       ArrayInt:$store_is_older_ga);
-
-  let regions = (region SizedRegion<1>:$body);
 
   let extraClassDeclaration = [{
     static SmallVector<Type>
@@ -250,10 +220,7 @@ def BanbaShared_OrderMatrixGenOp
 }
 
 def BanbaShared_NumLoadsStoresGenOp
-    : Op<Banba_Dialect, "shared.num_loads_stores_gen",
-    [ExpectedTypes, GraphRegion, HasNamedOperandDrivers, HasNamedResultDrivers,
-     DeclareOpInterfaceMethods<PortNames>,
-     DeclareOpInterfaceMethods<ConstructsRegion>]> {
+    : ConfigParamUnit<"shared.num_loads_stores_gen"> {
   let cppNamespace = "::banba::shared";
 
   let summary = "Outputs the number of loads and stores of the allocating group";
@@ -263,8 +230,6 @@ def BanbaShared_NumLoadsStoresGenOp
   let results = (outs
       Int:$num_loads,
       Int:$num_stores);
-
-  let regions = (region SizedRegion<1>:$body);
 
   let extraClassDeclaration = [{
     static SmallVector<Type>
@@ -287,11 +252,7 @@ def BanbaShared_NumLoadsStoresGenOp
   }];
 }
 
-def BanbaShared_AllocatingGenOp
-    : Op<Banba_Dialect, "shared.allocating_gen",
-    [ExpectedTypes, GraphRegion, HasNamedOperandDrivers, HasNamedResultDrivers,
-     DeclareOpInterfaceMethods<PortNames>,
-     DeclareOpInterfaceMethods<ConstructsRegion>]> {
+def BanbaShared_AllocatingGenOp : ConfigParamUnit<"shared.allocating_gen"> {
   let cppNamespace = "::banba::shared";
 
   let summary = "Generates which entries of each queue are allocating";
@@ -304,8 +265,6 @@ def BanbaShared_AllocatingGenOp
   let results = (outs
       ArrayI1:$ld_q_allocating,
       ArrayI1:$st_q_allocating);
-
-  let regions = (region SizedRegion<1>:$body);
 
   let extraClassDeclaration = [{
     static SmallVector<Type>
