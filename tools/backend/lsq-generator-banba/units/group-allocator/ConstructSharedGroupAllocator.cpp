@@ -157,8 +157,43 @@ void shared::OrderMatrixGenOp::constructRegion() {
 
 void shared::NumLoadsStoresGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+  ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
+  KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();
 
-  setModComment(getOperation(), ModComment);
+  if (kernelConfig.getNumGroups() == 1) {
+    setModComment(getOperation(), SingleGroupModComment);
+
+    BanbaValue numLoads(kernelConfig.getNumLdsPerGroup()[0],
+                        archConfig.getNumLoadsWidth());
+    BanbaValue numStores(kernelConfig.getNumStsPerGroup()[0],
+                         archConfig.getNumStoresWidth());
+
+    BanbaValue zeroLoads(0, archConfig.getNumLoadsWidth());
+    BanbaValue zeroStores(0, archConfig.getNumStoresWidth());
+
+    driveNumLoads(BanbaSugar::select(getGroupAllocate(), numLoads, zeroLoads));
+    driveNumStores(
+        BanbaSugar::select(getGroupAllocate(), numStores, zeroStores));
+  } else {
+    setModComment(getOperation(), ModComment);
+
+    BanbaValue numLoadsRom = BanbaSugar::arrayConstant(
+        kernelConfig.getNumLdsPerGroup(), archConfig.getNumLoadsWidth());
+
+    BanbaValue numStoresRom = BanbaSugar::arrayConstant(
+        kernelConfig.getNumStsPerGroup(), archConfig.getNumStoresWidth());
+
+    OneHotMuxOp numLoadsMux =
+        BanbaSugar::createOp<OneHotMuxOp>(getGroupAllocate(), // one_hot_sel
+                                          numLoadsRom);       // inputs
+
+    OneHotMuxOp numStoresMux =
+        BanbaSugar::createOp<OneHotMuxOp>(getGroupAllocate(), // one_hot_sel
+                                          numStoresRom);      // inputs
+
+    driveNumLoads(numLoadsMux.getSelected());
+    driveNumStores(numStoresMux.getSelected());
+  }
 }
 
 void shared::AllocatingGenOp::constructRegion() {
