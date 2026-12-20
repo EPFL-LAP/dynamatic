@@ -406,11 +406,20 @@ void FifoBreakROp::constructRegion() {
     BanbaValue occupied = occupiedReg.getValue();
     BanbaValue data = dataReg.getValue();
 
+    BanbaSugar::comment({"The slot becomes occupied when a token arrives",
+                         "and outs_ready is 0.",
+                         "The slot stays occupied until outs_ready is 1."});
     occupiedReg.driveNext((insValid | occupied) & ~outsReady);
 
+    BanbaSugar::comment({"ins is stored when the slot is not occupied,",
+                         "a token arrives, and outs_ready is 0."});
     BanbaValue store = ~occupied & insValid & ~outsReady;
     dataReg.driveNext(BanbaSugar::select(store, ins, data));
 
+    BanbaSugar::comment(
+        {"---- Computing outputs ----",
+         "- When the slot is occupied, outs is the stored token.",
+         "- When the slot is not occupied, outs is ins."});
     driveOuts(BanbaSugar::select(occupied, data, ins));
     driveOutsValid(insValid | occupied);
     driveInsReady(~occupied);
@@ -445,15 +454,16 @@ void FifoBreakROp::constructRegion() {
     BanbaValue full = fullReg.getValue();
     BanbaValue empty = emptyReg.getValue();
 
-    // When the FIFO is empty and 'outs_ready' is 1,
-    // 'ins' goes directly to 'outs',
-    // and 'ins' is not stored.
+    BanbaSugar::comment({"When the FIFO is empty and outs_ready is 1,",
+                         "ins goes directly to outs,",
+                         "and ins is not stored."});
     BanbaValue writeEn = BanbaSugar::createNamedWire(
         insValid & ~full & ~(empty & outsReady), "write_en");
 
     BanbaValue readEn =
         BanbaSugar::createNamedWire(outsReady & ~empty, "read_en");
 
+    BanbaSugar::comment("---- Updating head and tail pointers ----");
     WrapAddConstOp tailWrapAdd =
         BanbaSugar::createOp<WrapAddConstOp>(tail,   // a
                                              1,      // constant
@@ -471,24 +481,35 @@ void FifoBreakROp::constructRegion() {
 
     tailReg.driveNext(BanbaSugar::select(writeEn, tailPlusOne, tail));
     headReg.driveNext(BanbaSugar::select(readEn, headPlusOne, head));
+    BanbaSugar::comment("---- Finished updating head and tail pointers ----");
 
+    BanbaSugar::comment("---- Updating full and empty ----");
     BanbaValue onlyWrite =
         BanbaSugar::createNamedWire(writeEn & ~readEn, "only_write");
     BanbaValue onlyRead =
         BanbaSugar::createNamedWire(readEn & ~writeEn, "only_read");
 
-    // The FIFO becomes full when a token is stored, no token is taken,
-    // and the tail pointer reaches the head pointer.
-    BanbaValue becomesFull = onlyWrite & (tailPlusOne == head);
-    BanbaValue staysFull = full & ~onlyRead;
+    BanbaSugar::comment(
+        {"The FIFO becomes full when a token is stored, no token is taken,",
+         "and the tail pointer reaches the head pointer."});
+    BanbaValue becomesFull = BanbaSugar::createNamedWire(
+        onlyWrite & (tailPlusOne == head), "becomes_full");
+    BanbaValue staysFull =
+        BanbaSugar::createNamedWire(full & ~onlyRead, "stays_full");
 
-    // The FIFO becomes empty when a token is taken, no token is stored,
-    // and the head pointer reaches the tail pointer.
-    BanbaValue becomesEmpty = onlyRead & (headPlusOne == tail);
-    BanbaValue staysEmpty = empty & ~onlyWrite;
+    BanbaSugar::comment(
+        {"The FIFO becomes empty when a token is taken, no token is stored,",
+         "and the head pointer reaches the tail pointer."});
+    BanbaValue becomesEmpty = BanbaSugar::createNamedWire(
+        onlyRead & (headPlusOne == tail), "becomes_empty");
+    BanbaValue staysEmpty =
+        BanbaSugar::createNamedWire(empty & ~onlyWrite, "stays_empty");
 
     fullReg.driveNext(becomesFull | staysFull);
     emptyReg.driveNext(becomesEmpty | staysEmpty);
+    BanbaSugar::comment("---- Finished updating full and empty ----");
+
+    BanbaSugar::comment("---- Updating slots ----");
 
     // The one-hot value of the tail pointer has one bit for each slot.
     Type oneHotType = BanbaSugarScope::getBuilder().getIntegerType(depth);
@@ -500,10 +521,10 @@ void FifoBreakROp::constructRegion() {
             .getOneHot(),
         "tail_one_hot");
 
-    // Each slot is a register.
-    // - When 'write_en' is 1,
-    //   the slot that the tail pointer points to takes 'ins'.
-    // - A slot keeps its value otherwise.
+    BanbaSugar::comment(
+        {"Each slot is a register.", "- When write_en is 1,",
+         "  the slot that the tail pointer points to takes ins.",
+         "- A slot keeps its value otherwise."});
     SmallVector<Value> slotValues;
     for (unsigned i = 0; i < depth; ++i) {
       BanbaReg slotReg =
@@ -519,6 +540,7 @@ void FifoBreakROp::constructRegion() {
 
       slotValues.push_back(slotValue);
     }
+    BanbaSugar::comment("---- Finished updating slots ----");
 
     BanbaValue slots = BanbaSugar::createNamedWire(
         BanbaSugar::concatToArray(slotValues), "slots");
@@ -526,8 +548,11 @@ void FifoBreakROp::constructRegion() {
     // 'valueAtHead' is the value of the slot that the head pointer points to.
     BanbaValue valueAtHead = slots[head];
 
-    // - When the FIFO is empty, 'outs' is 'ins'.
-    // - When the FIFO is not empty, 'outs' is 'valueAtHead'.
+    BanbaSugar::comment(
+        {"---- Computing outputs ----",
+         "- When the FIFO is empty, outs is ins.",
+         "- When the FIFO is not empty,",
+         "  outs is the slot that the head pointer points to."});
     driveOuts(BanbaSugar::select(empty, ins, valueAtHead));
     driveOutsValid(insValid | ~empty);
     driveInsReady(~full);
