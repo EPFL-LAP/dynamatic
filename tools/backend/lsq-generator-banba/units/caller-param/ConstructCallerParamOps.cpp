@@ -156,3 +156,114 @@ void OneHotMuxOp::constructRegion() {
   OrReduceOp orReduce = BanbaSugar::createOp<OrReduceOp>(maskedElements);
   driveSelected(orReduce.getReduced());
 }
+
+/// Returns the number of positions of a type:
+/// the number of bits of an integer,
+/// or the number of elements of an array.
+static unsigned getNumPositions(Type type) {
+  if (auto arrayType = dyn_cast<circt::hw::ArrayType>(type)) {
+    return arrayType.getNumElements();
+  } else {
+    return cast<IntegerType>(type).getWidth();
+  }
+}
+
+LogicalResult CyclicLeftShiftOp::verify() {
+  unsigned numPositions = getNumPositions(getData().getType());
+
+  if (numPositions < 2)
+    return emitOpError() << "data must have at least 2 positions, got "
+                         << numPositions;
+
+  unsigned expected = llvm::Log2_32_Ceil(numPositions);
+  unsigned shiftAmountWidth =
+      cast<IntegerType>(getShiftAmount().getType()).getWidth();
+
+  if (shiftAmountWidth != expected)
+    return emitOpError() << "shift_amount has " << shiftAmountWidth
+                         << " bits, but clog2(" << numPositions
+                         << " positions) = " << expected;
+
+  return success();
+}
+
+/// Rotates `value` to the left by `distance` positions,
+/// where `distance` is known when the circuit is generated.
+/// - `upper` is the top `distance` positions of `value`,
+///   and `lower` is the other positions.
+/// - In the result, `lower` is above `upper`:
+///   each position of `lower` moved up by `distance`,
+///   and `upper` wrapped around to the bottom.
+/// - e.g. with 4 positions and a distance of 1,
+///   {3, 2, 1, 0} becomes {2, 1, 0, 3}
+/// - An integer is cut with CIRCT comb.extract operations
+///   and joined with a CIRCT comb.concat operation.
+/// - An array is cut with CIRCT hw.array_slice operations
+///   and joined with a CIRCT hw.array_concat operation.
+static BanbaValue rotateLeftByConstant(BanbaValue value, unsigned distance) {
+  OpBuilder &builder = BanbaSugarScope::getBuilder();
+  Location loc = BanbaSugarScope::getLoc();
+
+  Value mlirValue = value;
+  unsigned numPositions = getNumPositions(mlirValue.getType());
+  unsigned numLower = numPositions - distance;
+
+  if (auto arrayType = dyn_cast<circt::hw::ArrayType>(mlirValue.getType())) {
+    Type elementType = arrayType.getElementType();
+    unsigned indexWidth = llvm::Log2_32_Ceil(numPositions);
+
+    BanbaValue lowerStart(0, indexWidth);
+    BanbaValue upperStart(numLower, indexWidth);
+
+    Value lower = circt::hw::ArraySliceOp::create(
+        builder, loc, circt::hw::ArrayType::get(elementType, numLower),
+        mlirValue, lowerStart);
+    Value upper = circt::hw::ArraySliceOp::create(
+        builder, loc, circt::hw::ArrayType::get(elementType, distance),
+        mlirValue, upperStart);
+
+    return circt::hw::ArrayConcatOp::create(builder, loc,
+                                            ArrayRef<Value>{lower, upper})
+        .getResult();
+  } else {
+    Value lower =
+        circt::comb::ExtractOp::create(builder, loc, mlirValue, 0, numLower);
+    Value upper = circt::comb::ExtractOp::create(builder, loc, mlirValue,
+                                                 numLower, distance);
+
+    return circt::comb::ConcatOp::create(builder, loc, lower, upper)
+        .getResult();
+  }
+}
+
+void CyclicLeftShiftOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
+
+  BanbaValue shiftAmount = getShiftAmount();
+  unsigned shiftAmountWidth =
+      cast<IntegerType>(getShiftAmount().getType()).getWidth();
+
+  BanbaValue shifted = getData();
+
+  // A barrel shifter: one stage for each bit of 'shift_amount',
+  // from the most significant bit to the least significant bit.
+  // - The stage of bit n rotates by 2^n positions if bit n is 1,
+  //   or performs no rotation if bit n is 0
+  //   (i.e. passes through the output of the previous stage).
+  // - The stages together rotate by 'shift_amount' positions.
+  //   e.g. a shift amount of 5 = 4 + 1 rotates by 4, then by 1
+  // - Each stage has a named wire, 'shift_<2^n>'.
+  for (int bit = shiftAmountWidth - 1; bit >= 0; --bit) {
+    unsigned distance = 1u << bit;
+
+    BanbaValue rotated = rotateLeftByConstant(shifted, distance);
+
+    std::string name = "shift_" + std::to_string(distance);
+    shifted = BanbaSugar::createNamedWire(
+        BanbaSugar::select(shiftAmount[bit], rotated, shifted), name);
+  }
+
+  driveShifted(shifted);
+}
