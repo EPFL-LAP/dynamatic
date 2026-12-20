@@ -2,6 +2,7 @@
 #define BANBA_SUGAR_H
 
 #include "BanbaDialect.h"
+#include "circt/Dialect/Comb/CombOps.h"
 #include "circt/Dialect/HW/HWOps.h"
 #include "mlir/IR/Builders.h"
 
@@ -97,6 +98,13 @@ public:
 private:
   Value value;
 };
+
+/// `a & b` creates the AND of two integers, as a CIRCT comb.and operation.
+inline BanbaValue operator&(BanbaValue lhs, BanbaValue rhs) {
+  return circt::comb::AndOp::create(BanbaSugarScope::getBuilder(),
+                                    BanbaSugarScope::getLoc(), lhs, rhs)
+      .getResult();
+}
 
 namespace BanbaSugar {
 
