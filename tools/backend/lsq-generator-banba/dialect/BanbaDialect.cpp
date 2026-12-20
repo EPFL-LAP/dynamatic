@@ -98,6 +98,36 @@ void banba::appendToModComment(Operation *op, StringRef line) {
   setModComment(op, *lines);
 }
 
+/// We use the attribute "banba.shared_module"
+/// to specify the shared module key of a unit.
+static constexpr llvm::StringLiteral sharedModuleAttrName =
+    "banba.shared_module";
+
+SharedModuleKey banba::newSharedModuleKey() {
+  // With 'static', 'nextKey' keeps its value between calls,
+  // so each call returns a different key.
+  static SharedModuleKey nextKey = 0;
+
+  return nextKey++;
+}
+
+void banba::setSharedModule(Operation *op, SharedModuleKey key) {
+  Builder builder(op->getContext());
+  op->setAttr(sharedModuleAttrName, builder.getI32IntegerAttr(key));
+}
+
+std::optional<SharedModuleKey> banba::getSharedModule(Operation *op) {
+  // 'getAttrOfType' returns a null attribute
+  // when 'op' has no attribute "banba.shared_module".
+  auto keyAttr = op->getAttrOfType<IntegerAttr>(sharedModuleAttrName);
+
+  // We return std::nullopt instead of the null attribute, just for clarity.
+  if (!keyAttr)
+    return std::nullopt;
+
+  return keyAttr.getInt();
+}
+
 //===----------------------------------------------------------------------===//
 // Drivers
 //===----------------------------------------------------------------------===//

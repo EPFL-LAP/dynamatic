@@ -151,6 +151,39 @@ std::optional<SmallVector<StringRef>> getModComment(Operation *op);
 /// - 'line' is the line.
 void appendToModComment(Operation *op, StringRef line);
 
+/// Units with the same shared module key are printed as one module:
+/// the first unit with the key is printed as a module,
+/// and each later unit with the key is only an instance of that module.
+///
+/// Banba does not deduplicate identical units automatically.
+/// The key is set by hand, on units that are created in a loop
+/// and are known to be identical.
+/// e.g. an IntToOneHot unit for each entry of a queue
+///
+/// Banba does not validate that units with the same key are identical.
+using SharedModuleKey = unsigned;
+
+/// Returns a shared module key that no unit has yet.
+///
+/// e.g. called once above a loop that creates a unit for each entry,
+///      so that each unit of the loop is given the same key.
+SharedModuleKey newSharedModuleKey();
+
+/// Stores a shared module key on a unit.
+///
+/// - 'op' is the unit.
+/// - 'key' is the shared module key.
+/// - The key is stored as the attribute "banba.shared_module" of 'op'.
+void setSharedModule(Operation *op, SharedModuleKey key);
+
+/// Returns the shared module key
+/// that the attribute "banba.shared_module" of a unit specifies.
+///
+/// - 'op' is the unit.
+/// - Without the attribute "banba.shared_module" on 'op',
+///   the result is std::nullopt.
+std::optional<SharedModuleKey> getSharedModule(Operation *op);
+
 } // namespace banba
 
 //===----------------------------------------------------------------------===//

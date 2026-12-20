@@ -321,42 +321,65 @@ static void replacePlaceholdersWithZeros(OpBuilder &builder,
 ///   The name of each hw.module starts with 'lsqName'.
 /// - 'counts' holds how many times each hw.module name was made:
 ///   see 'nameHWModule'.
+/// - 'sharedModules' holds the hw.module of each shared module key
+///   that a Banba operation was already converted with.
 /// - 'outputFile' is the SystemVerilog file that we lower 'op' into,
 ///   unless 'op' specifies a different SystemVerilog file
 ///   with "banba.output_file".
-static void handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
-                     StringRef lsqName, llvm::StringMap<unsigned> &counts,
-                     StringRef outputFile) {
-  // If 'op' specifies a different SystemVerilog file,
-  // we lower 'op' into the SystemVerilog file of 'op'.
-  // Each Banba operation inside 'op' then gets the SystemVerilog file of 'op',
-  // unless the Banba operation inside 'op'
-  // specifies a different SystemVerilog file.
-  if (std::optional<StringRef> file = getOutputFile(op))
-    outputFile = *file;
+static void
+handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
+         StringRef lsqName, llvm::StringMap<unsigned> &counts,
+         llvm::DenseMap<SharedModuleKey, circt::hw::HWModuleOp> &sharedModules,
+         StringRef outputFile) {
+  std::optional<SharedModuleKey> key = getSharedModule(op);
 
-  // We convert each Banba operation inside 'op' before 'op'.
-  // Each one is then a hw.instance inside 'op'
-  // when we create the hw.module of 'op'.
-  // - 'handleOp' erases the operation that 'handleOp' is called on.
-  //   With 'make_early_inc_range',
-  //   we can erase an operation while we loop over the operations.
-  for (Operation &subOp : llvm::make_early_inc_range(*op.getBodyBlock()))
-    if (auto subOpToLower = llvm::dyn_cast<ConstructsRegion>(&subOp))
-      handleOp(builder, modOp, subOpToLower, lsqName, counts, outputFile);
+  // If 'op' has a shared module key that already has a hw.module,
+  // 'op' becomes a hw.instance of that hw.module.
+  // No hw.module is created from 'op',
+  // and the Banba operations inside 'op' are erased with 'op'.
+  if (key && sharedModules.count(*key)) {
+    circt::hw::HWModuleOp hwMod = sharedModules[*key];
 
-  std::string moduleName = nameHWModule(op.getOperation(), lsqName, counts);
+    replaceWithInst(builder, op, hwMod, hwMod.getName(), lsqName);
+  } else {
+    // If 'op' specifies a different SystemVerilog file,
+    // we lower 'op' into the SystemVerilog file of 'op'.
+    // Each Banba operation inside 'op' then gets the SystemVerilog file of
+    // 'op', unless the Banba operation inside 'op'
+    // specifies a different SystemVerilog file.
+    if (std::optional<StringRef> file = getOutputFile(op))
+      outputFile = *file;
 
-  circt::hw::HWModuleOp hwMod =
-      createHWModule(builder, modOp, op, moduleName, outputFile);
+    // We convert each Banba operation inside 'op' before 'op'.
+    // Each one is then a hw.instance inside 'op'
+    // when we create the hw.module of 'op'.
+    // - 'handleOp' erases the operation that 'handleOp' is called on.
+    //   With 'make_early_inc_range',
+    //   we can erase an operation while we loop over the operations.
+    for (Operation &subOp : llvm::make_early_inc_range(*op.getBodyBlock()))
+      if (auto subOpToLower = llvm::dyn_cast<ConstructsRegion>(&subOp))
+        handleOp(builder, modOp, subOpToLower, lsqName, counts, sharedModules,
+                 outputFile);
 
-  replacePlaceholdersWithZeros(builder, hwMod);
+    std::string moduleName = nameHWModule(op.getOperation(), lsqName, counts);
 
-  // 'op' is the top-level operation if 'op' is directly in 'modOp'.
-  if (op->getParentOp() == modOp.getOperation())
-    eraseTopLevelOp(op);
-  else
-    replaceWithInst(builder, op, hwMod, moduleName, lsqName);
+    circt::hw::HWModuleOp hwMod =
+        createHWModule(builder, modOp, op, moduleName, outputFile);
+
+    replacePlaceholdersWithZeros(builder, hwMod);
+
+    // 'op' is the first Banba operation with its shared module key.
+    // Each later Banba operation with the key
+    // becomes a hw.instance of 'hwMod'.
+    if (key)
+      sharedModules[*key] = hwMod;
+
+    // 'op' is the top-level operation if 'op' is directly in 'modOp'.
+    if (op->getParentOp() == modOp.getOperation())
+      eraseTopLevelOp(op);
+    else
+      replaceWithInst(builder, op, hwMod, moduleName, lsqName);
+  }
 }
 
 void banba::lowerToHw(ModuleOp modOp, StringRef lsqName) {
@@ -368,7 +391,10 @@ void banba::lowerToHw(ModuleOp modOp, StringRef lsqName) {
   std::string baseOutputFile = ("handshake_" + lsqName + ".sv").str();
 
   llvm::StringMap<unsigned> counts;
+  llvm::DenseMap<SharedModuleKey, circt::hw::HWModuleOp> sharedModules;
+
   for (Operation &op : llvm::make_early_inc_range(*modOp.getBody()))
     if (auto banbaOp = llvm::dyn_cast<ConstructsRegion>(&op))
-      handleOp(builder, modOp, banbaOp, lsqName, counts, baseOutputFile);
+      handleOp(builder, modOp, banbaOp, lsqName, counts, sharedModules,
+               baseOutputFile);
 }
