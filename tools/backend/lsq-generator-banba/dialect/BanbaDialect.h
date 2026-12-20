@@ -30,6 +30,7 @@ using banba_config::KernelConfigAttr;
 using llvm::ArrayRef;
 using llvm::SmallVector;
 using llvm::StringRef;
+using mlir::DenseI32ArrayAttr;
 using mlir::Operation;
 using mlir::Type;
 using mlir::Value;
