@@ -4,6 +4,7 @@
 #include "BanbaDialect.h"
 #include "circt/Dialect/Comb/CombOps.h"
 #include "circt/Dialect/HW/HWOps.h"
+#include "circt/Dialect/SV/SVOps.h"
 #include "mlir/IR/Builders.h"
 
 namespace banba {
@@ -93,6 +94,13 @@ class BanbaValue {
 public:
   BanbaValue(Value value) : value(value) {}
 
+  /// `BanbaValue x(constant, width)` creates a constant integer
+  /// of `width` bits, as a CIRCT hw.constant operation.
+  BanbaValue(uint64_t constant, unsigned width)
+      : value(circt::hw::ConstantOp::create(
+            BanbaSugarScope::getBuilder(), BanbaSugarScope::getLoc(),
+            BanbaSugarScope::getBuilder().getIntegerType(width), constant)) {}
+
   operator Value() const { return value; }
 
 private:
@@ -103,6 +111,32 @@ private:
 inline BanbaValue operator&(BanbaValue lhs, BanbaValue rhs) {
   return circt::comb::AndOp::create(BanbaSugarScope::getBuilder(),
                                     BanbaSugarScope::getLoc(), lhs, rhs)
+      .getResult();
+}
+
+/// `a - b` creates the subtraction of two integers,
+/// as a CIRCT comb.sub operation.
+inline BanbaValue operator-(BanbaValue lhs, BanbaValue rhs) {
+  return circt::comb::SubOp::create(BanbaSugarScope::getBuilder(),
+                                    BanbaSugarScope::getLoc(), lhs, rhs)
+      .getResult();
+}
+
+/// `a + b` creates the addition of two integers,
+/// as a CIRCT comb.add operation.
+inline BanbaValue operator+(BanbaValue lhs, BanbaValue rhs) {
+  return circt::comb::AddOp::create(BanbaSugarScope::getBuilder(),
+                                    BanbaSugarScope::getLoc(), lhs, rhs)
+      .getResult();
+}
+
+/// `a >= b` creates the unsigned comparison of two integers,
+/// as a CIRCT comb.icmp operation.
+/// The result is 1 bit: 1 when `a` is larger than or equal to `b`.
+inline BanbaValue operator>=(BanbaValue lhs, BanbaValue rhs) {
+  return circt::comb::ICmpOp::create(BanbaSugarScope::getBuilder(),
+                                     BanbaSugarScope::getLoc(),
+                                     circt::comb::ICmpPredicate::uge, lhs, rhs)
       .getResult();
 }
 
@@ -120,6 +154,40 @@ inline BanbaValue createNamedWire(BanbaValue value, StringRef name) {
                                    BanbaSugarScope::getLoc(), mlirValue, name)
       .getResult();
 }
+
+/// `select(sel, trueValue, falseValue)` creates a multiplexer,
+/// as a CIRCT comb.mux operation.
+/// `sel` is 1 bit:
+/// the result is `trueValue` when `sel` is 1, and `falseValue` when `sel` is 0.
+inline BanbaValue select(BanbaValue sel, BanbaValue trueValue,
+                         BanbaValue falseValue) {
+  return circt::comb::MuxOp::create(BanbaSugarScope::getBuilder(),
+                                    BanbaSugarScope::getLoc(), sel, trueValue,
+                                    falseValue)
+      .getResult();
+}
+
+/// `comment(lines)` creates a comment
+/// inside the SystemVerilog module of the unit,
+/// as a CIRCT sv.verbatim operation.
+/// Each line of the comment gets "// " at the start.
+/// The comment is printed above the logic that is created after the call.
+inline void comment(ArrayRef<StringRef> lines) {
+  std::string text;
+  for (StringRef line : lines) {
+    if (!text.empty())
+      text += "\n";
+
+    text += "// ";
+    text += line;
+  }
+
+  circt::sv::VerbatimOp::create(BanbaSugarScope::getBuilder(),
+                                BanbaSugarScope::getLoc(), text);
+}
+
+/// `comment(line)` creates a comment of one line.
+inline void comment(StringRef line) { comment(ArrayRef<StringRef>(line)); }
 
 /// Banba uses createOp to create an operation in one short line,
 /// instead of the boilerplate that MLIR needs to create an operation.

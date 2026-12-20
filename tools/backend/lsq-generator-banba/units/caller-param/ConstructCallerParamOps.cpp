@@ -29,4 +29,31 @@ void WrapSubOp::constructRegion() {
   std::string moduloLine =
       "Here, the modulo is " + std::to_string(getModulo()) + ".";
   appendToModComment(getOperation(), moduloLine);
+
+  BanbaValue a = getA();
+  BanbaValue b = getB();
+  unsigned modulo = getModulo();
+
+  BanbaValue difference = a - b;
+
+  if (llvm::isPowerOf2_32(modulo)) {
+    BanbaSugar::comment({"The modulo is a power of two,",
+                         "so the subtraction wraps by itself."});
+
+    driveDifference(difference);
+  } else {
+    BanbaSugar::comment(
+        {"The modulo is not a power of two,",
+         "so a - b is correct only when a is not smaller than b.",
+         "When a is smaller than b,",
+         "the modulo is added before b is subtracted."});
+
+    BanbaValue aIsLargerOrEqual = a >= b;
+
+    BanbaValue moduloConstant(modulo, llvm::Log2_32_Ceil(modulo));
+    BanbaValue borrowedDifference = (moduloConstant + a) - b;
+
+    driveDifference(
+        BanbaSugar::select(aIsLargerOrEqual, difference, borrowedDifference));
+  }
 }
