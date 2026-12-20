@@ -20,6 +20,26 @@ def Banba_WrapSubOp : CallerParamUnit<"wrap_sub", [SameOperandsAndResultType]> {
   let hasVerifier = 1;
 }
 
+def Banba_WrapAddConstOp
+    : CallerParamUnit<"wrap_add_const", [SameOperandsAndResultType]> {
+  let arguments = (ins
+      Int:$a,
+      I32Attr:$constant,
+      I32Attr:$modulo);
+  let results = (outs
+      Int:$sum);
+
+  let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "WrapAddConst:",
+        "the cyclic addition of a constant to a pointer of a queue.",
+        "sum is a + constant modulo the number of entries of the queue."};
+  }];
+
+  // The verifier checks 'modulo', 'constant' and the bitwidth of 'a'.
+  let hasVerifier = 1;
+}
+
 def Banba_OrReduceOp : CallerParamUnit<"or_reduce", [SameOperandsAndResultType]> {
   let arguments = (ins
       Variadic<AnyTypeOf<[Int, ArrayInt]>>:$inputs);
