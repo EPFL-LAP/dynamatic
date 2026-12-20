@@ -7,6 +7,7 @@ void shared::LoadQueueOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
   setModComment(getOperation(), ModComment);
+  setOutputFile(getOperation(), "queues");
 
   ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
   KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();
