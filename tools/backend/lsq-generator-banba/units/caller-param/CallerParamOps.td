@@ -44,7 +44,7 @@ def Banba_OneHotMuxOp
       Int:$one_hot_sel,
       ArrayInt:$inputs);
   let results = (outs
-      Int:$selected);
+      AnyTypeOf<[Int, ArrayInt]>:$selected);
 
   let extraClassDeclaration = [{
     static constexpr StringRef ModComment[] = {

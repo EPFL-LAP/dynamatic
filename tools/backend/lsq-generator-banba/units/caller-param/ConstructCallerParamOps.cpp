@@ -134,9 +134,14 @@ void OneHotMuxOp::constructRegion() {
 
   auto inputsType = cast<circt::hw::ArrayType>(getInputs().getType());
   unsigned numElements = inputsType.getNumElements();
-  unsigned elementWidth = circt::hw::getBitWidth(inputsType.getElementType());
 
-  BanbaValue zero(0, elementWidth);
+  // 'zero' has the type of an element, to mask an element with.
+  // When the elements are arrays, the zero is a cast,
+  // and CIRCT puts a cast on a wire of its own, so we name the wire.
+  BanbaValue zero = BanbaSugar::zeroValue(inputsType.getElementType());
+
+  if (isa<circt::hw::ArrayType>(inputsType.getElementType()))
+    zero = BanbaSugar::createNamedWire(zero, "zero");
 
   // We mask each element with its bit of the select:
   // the element when the bit is 1, and zero when the bit is 0.

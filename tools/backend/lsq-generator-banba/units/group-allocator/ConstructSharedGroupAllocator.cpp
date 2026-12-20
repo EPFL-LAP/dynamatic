@@ -143,10 +143,139 @@ void shared::ReadyGenOp::constructRegion() {
   driveGroupInitReady(BanbaSugar::concatToInt(groupReadyBits));
 }
 
+/// Creates the ports of one group, for one queue, as a named wire:
+/// an array with one element for each entry of the queue.
+/// The function is used for the load queue and for the store queue.
+/// The points below are written for the load queue,
+/// and are the same for the store queue, with stores in place of loads.
+/// - Element i is the port of load i of the group.
+/// - A group can have fewer loads than the queue has entries:
+///   each element after the last load of the group is zero.
+/// - We join the ports into one integer and zero-extend the integer,
+///   then cast the integer to the type of the array.
+///   The SystemVerilog is then one short line for each group.
+///   e.g. `wire [3:0] group_1_ld_ports = {3'h0, 1'h1};`
+/// - A group with no loads is a zero constant.
+///
+/// - 'ports' is the port of each load of the group, from the kernel config.
+/// - 'portIdxWidth' is the bitwidth of one port.
+/// - 'portsType' is the type of the array.
+/// - 'name' is the name of the wire.
+static BanbaValue createPortsOfGroup(ArrayRef<int32_t> ports,
+                                     unsigned portIdxWidth, Type portsType,
+                                     StringRef name) {
+  unsigned bitwidth = circt::hw::getBitWidth(portsType);
+
+  Value portsInt;
+  if (ports.empty()) {
+    portsInt = BanbaValue(0, bitwidth);
+  } else {
+    SmallVector<Value> portConstants;
+    for (int32_t port : ports)
+      portConstants.push_back(BanbaValue(port, portIdxWidth));
+
+    portsInt =
+        BanbaSugar::zext(BanbaSugar::concatToInt(portConstants), bitwidth);
+  }
+
+  return BanbaSugar::createNamedWire(BanbaSugar::castTo(portsInt, portsType),
+                                     name);
+}
+
+/// Creates the port index output of one queue,
+/// and returns the value that drives the output.
+/// The function is used for the load queue and for the store queue.
+/// The points below are written for the load queue,
+/// and are the same for the store queue, with stores in place of loads.
+/// - With one load port, each port index is 0:
+///   the output is a zero constant, and nothing else is created.
+/// - Otherwise, we create the ports of each group (createPortsOfGroup),
+///   and select the ports of the allocating group.
+/// - With a single group, the selected ports are those of the group
+///   when the group is allocating, and zero otherwise.
+/// - With more than one group, the ROM has one element for each group,
+///   and a OneHotMuxOp selects the element of the allocating group.
+/// - The selected ports start at entry 0.
+///   A CyclicLeftShiftOp rotates the ports by the tail pointer,
+///   so that the port of load 0 of the group is at the tail of the queue.
+///
+/// - 'queue' is "ld" or "st", and is used in the names of the wires.
+/// - 'numPorts' is the number of load ports of the LSQ.
+/// - 'portIdxOfEachGroup' is the port of each load of each group,
+///   from the kernel config.
+/// - 'portIdxWidth' is the bitwidth of one port.
+/// - 'portsType' is the type of the output.
+/// - 'groupAllocate' is the one-hot signal of the allocating group.
+/// - 'tail' is the tail pointer of the queue.
+static BanbaValue
+createPortIdxOfQueue(const std::string &queue, unsigned numPorts,
+                     ArrayRef<DenseI32ArrayAttr> portIdxOfEachGroup,
+                     unsigned portIdxWidth, Type portsType, Value groupAllocate,
+                     Value tail) {
+  if (numPorts == 1) {
+    return BanbaSugar::zeroValue(portsType);
+  } else {
+    SmallVector<Value> portsOfEachGroup;
+    for (unsigned group = 0; group < portIdxOfEachGroup.size(); ++group) {
+      std::string name =
+          "group_" + std::to_string(group) + "_" + queue + "_ports";
+
+      portsOfEachGroup.push_back(
+          createPortsOfGroup(portIdxOfEachGroup[group], // ports
+                             portIdxWidth,              // portIdxWidth
+                             portsType,                 // portsType
+                             name));                    // name
+    }
+
+    Value unshifted;
+    if (portsOfEachGroup.size() == 1) {
+      unshifted = BanbaSugar::select(groupAllocate, portsOfEachGroup[0],
+                                     BanbaSugar::zeroValue(portsType));
+    } else {
+      BanbaValue rom = BanbaSugar::createNamedWire(
+          BanbaSugar::concatToArray(portsOfEachGroup), queue + "_port_idx_rom");
+
+      OneHotMuxOp mux =
+          BanbaSugar::createOp<OneHotMuxOp>(groupAllocate, // one_hot_sel
+                                            rom);          // inputs
+
+      unshifted = mux.getSelected();
+    }
+
+    BanbaValue unshiftedWire =
+        BanbaSugar::createNamedWire(unshifted, queue + "_q_port_idx_unshifted");
+
+    CyclicLeftShiftOp shift =
+        BanbaSugar::createOp<CyclicLeftShiftOp>(unshiftedWire, // data
+                                                tail);         // shift_amount
+
+    return shift.getShifted();
+  }
+}
+
 void shared::PortIdxGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+  KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();
 
   setModComment(getOperation(), ModComment);
+
+  driveLdQPortIdx(
+      createPortIdxOfQueue("ld",                         // queue
+                           kernelConfig.getNumLdPorts(), // numPorts
+                           kernelConfig.getLdPortIdx(),  // portIdxOfEachGroup
+                           kernelConfig.getLdPortIdxWidth(), // portIdxWidth
+                           getLdQPortIdx().getType(),        // portsType
+                           getGroupAllocate(),               // groupAllocate
+                           getLdQTail()));                   // tail
+
+  driveStQPortIdx(
+      createPortIdxOfQueue("st",                         // queue
+                           kernelConfig.getNumStPorts(), // numPorts
+                           kernelConfig.getStPortIdx(),  // portIdxOfEachGroup
+                           kernelConfig.getStPortIdxWidth(), // portIdxWidth
+                           getStQPortIdx().getType(),        // portsType
+                           getGroupAllocate(),               // groupAllocate
+                           getStQTail()));                   // tail
 }
 
 void shared::OrderMatrixGenOp::constructRegion() {

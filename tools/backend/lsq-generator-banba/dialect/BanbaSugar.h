@@ -237,15 +237,16 @@ inline BanbaValue zext(BanbaValue value, unsigned bitwidth) {
       .getResult();
 }
 
-/// `concatToInt(bits)` joins 1-bit values into one integer,
+/// `concatToInt(parts)` joins integers into one integer,
 /// as a CIRCT comb.concat operation.
-/// `bits[0]` becomes bit 0 of the integer.
-/// With a single bit, the result is the bit itself.
-inline BanbaValue concatToInt(ArrayRef<Value> bits) {
-  if (bits.size() == 1)
-    return bits[0];
+/// `parts[0]` becomes the least significant bits of the integer.
+/// e.g. with 1-bit parts, `parts[i]` becomes bit i
+/// With a single part, the result is the part itself.
+inline BanbaValue concatToInt(ArrayRef<Value> parts) {
+  if (parts.size() == 1)
+    return parts[0];
 
-  SmallVector<Value> mostSignificantFirst(bits.rbegin(), bits.rend());
+  SmallVector<Value> mostSignificantFirst(parts.rbegin(), parts.rend());
 
   return circt::comb::ConcatOp::create(BanbaSugarScope::getBuilder(),
                                        BanbaSugarScope::getLoc(),
@@ -300,6 +301,14 @@ inline BanbaValue castToInt(BanbaValue value) {
   unsigned bitwidth = circt::hw::getBitWidth(mlirValue.getType());
 
   return castTo(value, BanbaSugarScope::getBuilder().getIntegerType(bitwidth));
+}
+
+/// `zeroValue(type)` creates a value of `type` with each bit 0:
+/// a constant integer 0 with as many bits as `type`, cast to `type`.
+inline BanbaValue zeroValue(Type type) {
+  unsigned bitwidth = circt::hw::getBitWidth(type);
+
+  return castTo(BanbaValue(0, bitwidth), type);
 }
 
 /// `comment(lines)` creates a comment
