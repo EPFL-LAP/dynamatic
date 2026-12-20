@@ -85,25 +85,6 @@ int main(int argc, char **argv) {
       banba::LsqOp::getExpectedResultTypes(archConfig, kernelConfig),
       placeholders, properties);
 
-  // - 'LsqOp::create' gives 'lsqOp' a region with no block.
-  // - We use 'emplaceBlock' to add the one block of the region.
-  mlir::Block &body = lsqOp.getBody().emplaceBlock();
-
-  // We point 'builder' at 'body',
-  // so 'builder' now creates operations inside 'lsqOp'.
-  builder.setInsertionPointToEnd(&body);
-
-  // A placeholder of the expected type for each output of 'lsqOp'.
-  llvm::SmallVector<mlir::Value> outputPlaceholders;
-  for (mlir::Type type : lsqOp->getResultTypes())
-    outputPlaceholders.push_back(
-        banba::PlaceholderOp::create(builder, loc, type).getValue());
-
-  // - The output operation ends 'body'.
-  // - The inputs of the output operation are the values
-  //   of the outputs of 'lsqOp'.
-  banba::OutputOp::create(builder, loc, outputPlaceholders);
-
   // 'constructRegion' creates the operations inside 'lsqOp'.
   lsqOp.constructRegion();
 

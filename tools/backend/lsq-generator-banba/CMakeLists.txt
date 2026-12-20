@@ -12,6 +12,7 @@ set(LLVM_OPTIONAL_SOURCES lsq-generator-banba.cpp)
 add_mlir_library(BanbaDialect
   dialect/BanbaDialect.cpp
   units/lsq/ConstructLsq.cpp
+  units/group-allocator/ConstructSharedGroupAllocator.cpp
   passes/LowerToHw.cpp
 
   DEPENDS

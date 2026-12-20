@@ -9,8 +9,9 @@
 #include "BanbaConfigDialect.h.inc"
 
 namespace banba_config {
-// The name from MLIR that the generated code of the attribute
-// uses without writing its namespace
+// The names that the generated code of the attribute
+// uses without writing their namespace
+using llvm::Log2_32_Ceil;
 using mlir::DenseI32ArrayAttr;
 } // namespace banba_config
 

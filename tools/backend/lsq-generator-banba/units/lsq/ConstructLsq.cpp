@@ -1,6 +1,17 @@
 #include "BanbaDialect.h"
+#include "BanbaSugar.h"
 
 using namespace banba;
 
-// The lsq operation has no operations inside yet.
-void LsqOp::constructRegion() {}
+void LsqOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+
+  shared::GroupAllocatorOp groupAllocator =
+      BanbaSugar::createOpFromConfig<shared::GroupAllocatorOp>();
+
+  groupAllocator.driveClk(getClk());
+  groupAllocator.driveRst(getRst());
+  groupAllocator.driveGroupInitValid(getGroupInitValid());
+
+  driveGroupInitReady(groupAllocator.getGroupInitReady());
+}
