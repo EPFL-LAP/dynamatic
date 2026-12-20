@@ -36,6 +36,12 @@ void shared::GroupAllocatorOp::constructRegion() {
   BanbaValue numStores = BanbaSugar::createNamedWire(
       numLoadsStoresGen.getNumStores(), "num_stores");
 
+  BanbaValue groupInitReady = BanbaSugar::createNamedWire(
+      readyGen.getGroupInitReady(), "group_init_ready");
+
+  BanbaValue groupAllocate = BanbaSugar::createNamedWire(
+      groupInitReady & getGroupInitValid(), "group_allocate");
+
   freeEntryCalc.driveLdQHead(getLdQHead());
   freeEntryCalc.driveLdQTail(getLdQTail());
   freeEntryCalc.driveStQHead(getStQHead());
@@ -46,18 +52,22 @@ void shared::GroupAllocatorOp::constructRegion() {
   readyGen.driveLdNumFreeEntries(ldNumFreeEntries);
   readyGen.driveStNumFreeEntries(stNumFreeEntries);
 
+  portIdxGen.driveGroupAllocate(groupAllocate);
   portIdxGen.driveLdQTail(getLdQTail());
   portIdxGen.driveStQTail(getStQTail());
 
+  orderMatrixGen.driveGroupAllocate(groupAllocate);
   orderMatrixGen.driveLdQTail(getLdQTail());
   orderMatrixGen.driveStQTail(getStQTail());
+
+  numLoadsStoresGen.driveGroupAllocate(groupAllocate);
 
   allocatingGen.driveNumLoads(numLoads);
   allocatingGen.driveNumStores(numStores);
   allocatingGen.driveLdQTail(getLdQTail());
   allocatingGen.driveStQTail(getStQTail());
 
-  driveGroupInitReady(readyGen.getGroupInitReady());
+  driveGroupInitReady(groupInitReady);
   driveLdQAllocating(allocatingGen.getLdQAllocating());
   driveNumLoads(numLoads);
   driveStQAllocating(allocatingGen.getStQAllocating());
