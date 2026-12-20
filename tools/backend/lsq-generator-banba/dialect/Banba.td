@@ -126,6 +126,31 @@ def PortNames : OpInterface<"PortNames"> {
 // Operations
 //===----------------------------------------------------------------------===//
 
+// Banba uses ConfigParamUnit to define a unit in tablegen
+// without repeated boilerplate.
+//
+// The unit derives the type of each input and each output
+// from the two configs.
+// The unit does this by implementing the ExpectedTypes interface,
+// which has two functions:
+// getExpectedOperandTypes and getExpectedResultTypes.
+//
+// ConfigParamUnit adds to the unit:
+// - ExpectedTypes: the declaration of those two functions.
+// - GraphRegion: the operations inside the unit can be in any order.
+// - HasNamedOperandDrivers and HasNamedResultDrivers:
+//   a named driver for each input and each output.
+// - PortNames: the name of each input and each output.
+// - ConstructsRegion: constructRegion, which builds the inside of the unit.
+// - One region, which holds the inside of the unit.
+class ConfigParamUnit<string mnemonic, list<Trait> traits = []>
+    : Op<Banba_Dialect, mnemonic,
+    [ExpectedTypes, GraphRegion, HasNamedOperandDrivers, HasNamedResultDrivers,
+     DeclareOpInterfaceMethods<PortNames>,
+     DeclareOpInterfaceMethods<ConstructsRegion>] # traits> {
+  let regions = (region SizedRegion<1>:$body);
+}
+
 include "CommonOps.td"
 include "../units/lsq/LsqOp.td"
 include "../units/group-allocator/GroupAllocatorOps.td"
