@@ -431,6 +431,44 @@ void CyclicLeftShiftOp::constructRegion() {
   driveShifted(shifted);
 }
 
+void CyclicPriorityMaskingOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
+
+  BanbaValue input = getInput();
+  BanbaValue headOneHot = getHeadOneHot();
+  unsigned bitwidth = cast<IntegerType>(getInput().getType()).getWidth();
+
+  BanbaSugar::comment("concat the input with itself");
+  BanbaValue doubled = BanbaSugar::createNamedWire(
+      BanbaSugar::concatToInt(ArrayRef<Value>{input, input}), "doubled");
+
+  BanbaSugar::comment("zero-extend the one-hot head pointer");
+  BanbaValue wideHead = BanbaSugar::createNamedWire(
+      BanbaSugar::zext(headOneHot, 2 * bitwidth), "wide_head");
+
+  BanbaSugar::comment("subtract the head pointer from the concat-ed input");
+  BanbaValue subtracted =
+      BanbaSugar::createNamedWire(doubled - wideHead, "subtracted");
+
+  BanbaSugar::comment(
+      "AND the inverted result of the subtraction with the concat-ed input");
+  BanbaValue maskedDoubled =
+      BanbaSugar::createNamedWire(doubled & ~subtracted, "masked_doubled");
+
+  BanbaSugar::comment("OR the top half and the bottom half");
+  BanbaValue low = BanbaSugar::trunc(maskedDoubled, bitwidth);
+
+  BanbaValue high =
+      circt::comb::ExtractOp::create(BanbaSugarScope::getBuilder(),
+                                     BanbaSugarScope::getLoc(), maskedDoubled,
+                                     bitwidth, bitwidth)
+          .getResult();
+
+  driveMasked(low | high);
+}
+
 LogicalResult FifoBreakROp::verify() {
   if (getDepth() < 1)
     return emitOpError() << "depth must be at least 1, got " << getDepth();
