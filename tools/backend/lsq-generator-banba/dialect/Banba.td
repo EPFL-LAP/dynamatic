@@ -186,5 +186,6 @@ include "../units/group-allocator/GroupAllocatorOps.td"
 include "../units/load-queue/LoadQueueOps.td"
 include "../units/store-queue/StoreQueueOps.td"
 include "../units/order-matrix/OrderMatrixOps.td"
+include "../units/port-to-queue-dispatcher/PortToQueueDispatcherOps.td"
 
 #endif // BANBA_TD

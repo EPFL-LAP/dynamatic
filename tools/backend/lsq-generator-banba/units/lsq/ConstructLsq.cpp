@@ -18,8 +18,14 @@ void LsqOp::constructRegion() {
   shared::OrderMatrixOp orderMatrix =
       BanbaSugar::createOpFromConfig<shared::OrderMatrixOp>();
 
+  shared::StAddrDispatcherOp stAddrDispatcher =
+      BanbaSugar::createOpFromConfig<shared::StAddrDispatcherOp>();
+
   BanbaValue ldQAllocating = BanbaSugar::createNamedWire(
       groupAllocator.getLdQAllocating(), "ld_q_allocating");
+
+  BanbaValue stQIsAllocated = BanbaSugar::createNamedWire(
+      storeQueue.getStQIsAllocated(), "st_q_is_allocated");
 
   groupAllocator.driveClk(getClk());
   groupAllocator.driveRst(getRst());
@@ -54,14 +60,28 @@ void LsqOp::constructRegion() {
   storeQueue.driveStQPortIdxGa(BanbaSugar::createNamedWire(
       groupAllocator.getStQPortIdx(), "st_q_port_idx_ga"));
   storeQueue.driveWrRespValid(getWrRespValid());
+  storeQueue.driveStQAddrWen(BanbaSugar::createNamedWire(
+      stAddrDispatcher.getEntriesGettingPayload(), "st_q_addr_wen"));
+  storeQueue.driveStQAddrIn(BanbaSugar::createNamedWire(
+      stAddrDispatcher.getEntryPayload(), "st_q_addr_in"));
 
   orderMatrix.driveClk(getClk());
   orderMatrix.driveRst(getRst());
   orderMatrix.driveLdQAllocating(ldQAllocating);
   orderMatrix.driveStoreIsOlderGa(BanbaSugar::createNamedWire(
       groupAllocator.getStoreIsOlderGa(), "store_is_older_ga"));
-  orderMatrix.driveStQIsAllocated(BanbaSugar::createNamedWire(
-      storeQueue.getStQIsAllocated(), "st_q_is_allocated"));
+  orderMatrix.driveStQIsAllocated(stQIsAllocated);
+
+  stAddrDispatcher.drivePortPayload(getStPortAddr());
+  stAddrDispatcher.drivePortValid(getStPortAddrValid());
+  stAddrDispatcher.driveEntryIsAllocated(stQIsAllocated);
+  stAddrDispatcher.driveEntryPayloadValid(BanbaSugar::createNamedWire(
+      storeQueue.getStQAddrValid(), "st_q_addr_valid"));
+  stAddrDispatcher.driveQueueHeadOneHot(BanbaSugar::createNamedWire(
+      storeQueue.getStQHeadOneHot(), "st_q_head_one_hot"));
+  stAddrDispatcher.driveEntryPortIdx(
+      BanbaSugar::createNamedWire(storeQueue.getStQPortIdx(), "st_q_port_idx"));
 
   driveGroupInitReady(groupAllocator.getGroupInitReady());
+  driveStPortAddrReady(stAddrDispatcher.getPortReady());
 }
