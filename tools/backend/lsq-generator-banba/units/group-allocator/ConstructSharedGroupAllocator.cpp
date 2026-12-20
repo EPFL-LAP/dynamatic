@@ -5,6 +5,7 @@ using namespace banba;
 
 void shared::GroupAllocatorOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+  ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
 
   setModComment(getOperation(), ModComment);
 
@@ -38,11 +39,35 @@ void shared::GroupAllocatorOp::constructRegion() {
   BanbaValue numStores = BanbaSugar::createNamedWire(
       numLoadsStoresGen.getNumStores(), "num_stores");
 
-  BanbaValue groupInitReady = BanbaSugar::createNamedWire(
-      readyGen.getGroupInitReady(), "group_init_ready");
+  Value groupAllocate;
+  if (archConfig.getGaFifoDepth() > 0) {
+    shared::GaFifoOp gaFifo =
+        BanbaSugar::createOpFromConfig<shared::GaFifoOp>();
 
-  BanbaValue groupAllocate = BanbaSugar::createNamedWire(
-      groupInitReady & getGroupInitValid(), "group_allocate");
+    BanbaValue bufferedGroupInitValid = BanbaSugar::createNamedWire(
+        gaFifo.getBufferedGroupInitValid(), "buffered_group_init_valid");
+
+    BanbaValue bufferedGroupInitReady = BanbaSugar::createNamedWire(
+        readyGen.getGroupInitReady(), "buffered_group_init_ready");
+
+    groupAllocate = BanbaSugar::createNamedWire(
+        bufferedGroupInitReady & bufferedGroupInitValid, "group_allocate");
+
+    gaFifo.driveClk(getClk());
+    gaFifo.driveRst(getRst());
+    gaFifo.driveGroupInitValid(getGroupInitValid());
+    gaFifo.driveGroupAllocate(groupAllocate);
+
+    driveGroupInitReady(gaFifo.getGroupInitReady());
+  } else {
+    BanbaValue groupInitReady = BanbaSugar::createNamedWire(
+        readyGen.getGroupInitReady(), "group_init_ready");
+
+    groupAllocate = BanbaSugar::createNamedWire(
+        groupInitReady & getGroupInitValid(), "group_allocate");
+
+    driveGroupInitReady(groupInitReady);
+  }
 
   freeEntryCalc.driveLdQHead(getLdQHead());
   freeEntryCalc.driveLdQTail(getLdQTail());
@@ -69,7 +94,6 @@ void shared::GroupAllocatorOp::constructRegion() {
   allocatingGen.driveLdQTail(getLdQTail());
   allocatingGen.driveStQTail(getStQTail());
 
-  driveGroupInitReady(groupInitReady);
   driveLdQAllocating(allocatingGen.getLdQAllocating());
   driveNumLoads(numLoads);
   driveStQAllocating(allocatingGen.getStQAllocating());
@@ -497,4 +521,60 @@ void shared::AllocatingGenOp::constructRegion() {
 
   driveLdQAllocating(ldQAllocating.getShifted());
   driveStQAllocating(stQAllocating.getShifted());
+}
+
+void shared::GaFifoOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+  ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
+  KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();
+
+  setModComment(getOperation(), ModComment);
+
+  unsigned numGroups = kernelConfig.getNumGroups();
+
+  BanbaValue groupInitValid = getGroupInitValid();
+  BanbaValue groupAllocate = getGroupAllocate();
+  BanbaValue zero(0, numGroups);
+
+  BanbaSugar::comment(
+      "The group allocation token is valid if any group wishes to allocate.");
+  BanbaValue insValid =
+      BanbaSugar::createNamedWire(groupInitValid != zero, "ins_valid");
+
+  BanbaSugar::comment(
+      {"Whether a group can leave the FIFO depends on which group it is,",
+       "as each group has a different number of loads and stores.",
+       "The group_allocate signal computes this",
+       "by ANDing buffered_group_init_valid with the per-group ready signals.",
+       "The FIFO therefore directly receives per-group \"transfer\" signals",
+       "concatenated with each other: if there should be a transfer,",
+       "we tell the FIFO its consumer is ready."});
+  BanbaValue outsReady =
+      BanbaSugar::createNamedWire(groupAllocate != zero, "outs_ready");
+
+  BanbaSugar::comment(
+      {"The data of this FIFO is valid signals concatenated together,",
+       "so we don't need to use the \"extra\" valid signal of the FIFO."});
+  FifoBreakROp fifo =
+      BanbaSugar::createOp<FifoBreakROp>(getClk(),       // clk
+                                         getRst(),       // rst
+                                         groupInitValid, // ins
+                                         insValid,       // ins_valid
+                                         outsReady,      // outs_ready
+                                         archConfig.getGaFifoDepth()); // depth
+
+  BanbaValue fifoReady =
+      BanbaSugar::createNamedWire(fifo.getInsReady(), "fifo_ready");
+
+  if (numGroups > 1) {
+    BanbaSugar::comment(
+        {"group_init_ready is a per-group ready signal.",
+         "Group allocation is mutually exclusive",
+         "and all groups share one allocation FIFO,",
+         "so all groups receive the single FIFO ready signal."});
+  }
+  SmallVector<Value> groupInitReadyBits(numGroups, fifoReady);
+
+  driveGroupInitReady(BanbaSugar::concatToInt(groupInitReadyBits));
+  driveBufferedGroupInitValid(fifo.getOuts());
 }

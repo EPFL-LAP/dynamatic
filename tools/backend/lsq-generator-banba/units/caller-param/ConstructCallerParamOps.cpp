@@ -464,14 +464,18 @@ void FifoBreakROp::constructRegion() {
                                              1,      // constant
                                              depth); // modulo
 
-    BanbaValue tailPlusOne = tailWrapAdd.getSum();
-    BanbaValue headPlusOne = headWrapAdd.getSum();
+    BanbaValue tailPlusOne =
+        BanbaSugar::createNamedWire(tailWrapAdd.getSum(), "tail_plus_one");
+    BanbaValue headPlusOne =
+        BanbaSugar::createNamedWire(headWrapAdd.getSum(), "head_plus_one");
 
     tailReg.driveNext(BanbaSugar::select(writeEn, tailPlusOne, tail));
     headReg.driveNext(BanbaSugar::select(readEn, headPlusOne, head));
 
-    BanbaValue onlyWrite = writeEn & ~readEn;
-    BanbaValue onlyRead = readEn & ~writeEn;
+    BanbaValue onlyWrite =
+        BanbaSugar::createNamedWire(writeEn & ~readEn, "only_write");
+    BanbaValue onlyRead =
+        BanbaSugar::createNamedWire(readEn & ~writeEn, "only_read");
 
     // The FIFO becomes full when a token is stored, no token is taken,
     // and the tail pointer reaches the head pointer.
@@ -490,10 +494,11 @@ void FifoBreakROp::constructRegion() {
     Type oneHotType = BanbaSugarScope::getBuilder().getIntegerType(depth);
 
     // The bit of the slot that the tail pointer points to is 1.
-    BanbaValue tailOneHot =
+    BanbaValue tailOneHot = BanbaSugar::createNamedWire(
         BanbaSugar::createOp<IntToOneHotOp>(oneHotType, // type of one_hot
                                             tail)       // index
-            .getOneHot();
+            .getOneHot(),
+        "tail_one_hot");
 
     // Each slot is a register.
     // - When 'write_en' is 1,
@@ -515,8 +520,11 @@ void FifoBreakROp::constructRegion() {
       slotValues.push_back(slotValue);
     }
 
+    BanbaValue slots = BanbaSugar::createNamedWire(
+        BanbaSugar::concatToArray(slotValues), "slots");
+
     // 'valueAtHead' is the value of the slot that the head pointer points to.
-    BanbaValue valueAtHead = BanbaSugar::concatToArray(slotValues)[head];
+    BanbaValue valueAtHead = slots[head];
 
     // - When the FIFO is empty, 'outs' is 'ins'.
     // - When the FIFO is not empty, 'outs' is 'valueAtHead'.

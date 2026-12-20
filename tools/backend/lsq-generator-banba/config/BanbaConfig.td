@@ -32,11 +32,16 @@ def BanbaConfig_ArchConfigAttr : AttrDef<BanbaConfig_Dialect, "ArchConfig"> {
     load or store operation.
 
     ldQDepth and stQDepth are the depths of the load queue and the store queue.
+
+    gaFifoDepth is the number of slots of the FIFO of the group allocator,
+    which buffers the group_init handshake.
+    When it is 0, the group allocator has no FIFO.
   }];
   let parameters = (ins
       "bool":$sharedQs,
       "unsigned":$ldQDepth,
-      "unsigned":$stQDepth);
+      "unsigned":$stQDepth,
+      "unsigned":$gaFifoDepth);
   // Print each value together with its name
   let assemblyFormat = "`<` struct(params) `>`";
 
