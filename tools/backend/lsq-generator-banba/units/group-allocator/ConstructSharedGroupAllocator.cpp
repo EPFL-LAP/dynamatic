@@ -280,8 +280,111 @@ void shared::PortIdxGenOp::constructRegion() {
 
 void shared::OrderMatrixGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+  KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();
 
-  setModComment(getOperation(), ModComment);
+  // 'ldOrder' of the kernel config gives, for each load of each group,
+  // the number of stores of the group that come before the load.
+  // When each number is 0, no store is older than a load of its own group,
+  // and the partial order matrix is zero.
+  bool anyStoreBeforeALoad = false;
+  for (DenseI32ArrayAttr ldOrderOfGroup : kernelConfig.getLdOrder())
+    for (int32_t numStoresBefore : ldOrderOfGroup.asArrayRef())
+      if (numStoresBefore != 0)
+        anyStoreBeforeALoad = true;
+
+  if (!anyStoreBeforeALoad) {
+    setModComment(getOperation(), ZeroModComment);
+
+    driveStoreIsOlderGa(BanbaSugar::zeroValue(getStoreIsOlderGa().getType()));
+  } else {
+    setModComment(getOperation(), ModComment);
+
+    ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
+    unsigned ldQDepth = archConfig.getLdQDepth();
+    unsigned stQDepth = archConfig.getStQDepth();
+
+    BanbaValue groupAllocate = getGroupAllocate();
+    ArrayRef<DenseI32ArrayAttr> ldOrder = kernelConfig.getLdOrder();
+
+    // The partial order matrix has one row for each entry of the load queue,
+    // and each row has one bit for each entry of the store queue.
+    // Bit s of row l is 1 when store s is older than load l.
+    //
+    // We first build each row unshifted:
+    // load 0 of the allocating group is row 0,
+    // and store 0 of the allocating group is bit 0.
+    // - A load with n stores before it has the lowest n bits of its row at 1.
+    //   e.g. 2 stores before the load: ...0011
+    // - Each group gives a constant for the row,
+    //   which is kept when the group is allocating, and is zero otherwise.
+    //   The row is the OR of these (OrReduceOp).
+    // - This is the logic of a OneHotMuxOp, written here by hand,
+    //   so that a group with no store before the load is left out.
+    //   This avoids passing a huge array of almost all zeros to a ROM,
+    //   which impairs the readability of the SystemVerilog.
+    // - A row that each group is left out of is zero.
+    //
+    // We then rotate each row by the tail pointer of the store queue,
+    // so that store 0 of the allocating group
+    // is at the tail of the store queue.
+    // A row that is zero is not rotated.
+    SmallVector<Value> rows;
+    for (unsigned load = 0; load < ldQDepth; ++load) {
+      SmallVector<Value> rowOfEachGroup;
+      for (unsigned group = 0; group < ldOrder.size(); ++group) {
+        ArrayRef<int32_t> ldOrderOfGroup = ldOrder[group].asArrayRef();
+
+        if (load < ldOrderOfGroup.size() && ldOrderOfGroup[load] != 0) {
+          unsigned numStoresBefore = ldOrderOfGroup[load];
+          BanbaValue storesBefore(
+              llvm::maskTrailingOnes<uint32_t>(numStoresBefore), stQDepth);
+
+          rowOfEachGroup.push_back(BanbaSugar::select(
+              groupAllocate[group], storesBefore, BanbaValue(0, stQDepth)));
+        }
+      }
+
+      if (rowOfEachGroup.empty()) {
+        rows.push_back(BanbaValue(0, stQDepth));
+      } else {
+        std::string rowName = "load_" + std::to_string(load) + "_stores_before";
+
+        Value unshiftedRow;
+        if (rowOfEachGroup.size() == 1) {
+          unshiftedRow = rowOfEachGroup[0];
+        } else {
+          OrReduceOp orReduce =
+              BanbaSugar::createOp<OrReduceOp>(rowOfEachGroup);
+          unshiftedRow = orReduce.getReduced();
+        }
+
+        BanbaValue unshiftedRowWire =
+            BanbaSugar::createNamedWire(unshiftedRow, rowName + "_unshifted");
+
+        CyclicLeftShiftOp shiftByStQTail =
+            BanbaSugar::createOp<CyclicLeftShiftOp>(
+                unshiftedRowWire, // data
+                getStQTail());    // shift_amount
+
+        rows.push_back(
+            BanbaSugar::createNamedWire(shiftByStQTail.getShifted(), rowName));
+      }
+    }
+
+    // The matrix is an array of rows,
+    // so a CyclicLeftShiftOp on the matrix moves whole rows.
+    // We rotate the matrix by the tail pointer of the load queue,
+    // so that load 0 of the allocating group
+    // is at the tail of the load queue.
+    BanbaValue unshiftedMatrix = BanbaSugar::createNamedWire(
+        BanbaSugar::concatToArray(rows), "store_is_older_ga_unshifted");
+
+    CyclicLeftShiftOp shiftByLdQTail =
+        BanbaSugar::createOp<CyclicLeftShiftOp>(unshiftedMatrix, // data
+                                                getLdQTail());   // shift_amount
+
+    driveStoreIsOlderGa(shiftByLdQTail.getShifted());
+  }
 }
 
 void shared::NumLoadsStoresGenOp::constructRegion() {
