@@ -227,6 +227,41 @@ void OneHotMuxOp::constructRegion() {
   driveSelected(orReduce.getReduced());
 }
 
+LogicalResult IntToOneHotOp::verify() {
+  unsigned oneHotWidth = cast<IntegerType>(getOneHot().getType()).getWidth();
+  unsigned indexWidth = cast<IntegerType>(getIndex().getType()).getWidth();
+
+  // A one-hot value of 1 bit has an index of 0 bits.
+  if (oneHotWidth < 2)
+    return emitOpError() << "one_hot must have at least 2 bits, got "
+                         << oneHotWidth;
+
+  // An index into 'oneHotWidth' values has clog2('oneHotWidth') bits.
+  unsigned expected = llvm::Log2_32_Ceil(oneHotWidth);
+
+  if (indexWidth != expected)
+    return emitOpError() << "index has " << indexWidth << " bits, but clog2("
+                         << oneHotWidth << " bits of one_hot) = " << expected;
+
+  return success();
+}
+
+void IntToOneHotOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
+
+  BanbaValue index = getIndex();
+  unsigned indexWidth = cast<IntegerType>(getIndex().getType()).getWidth();
+  unsigned oneHotWidth = cast<IntegerType>(getOneHot().getType()).getWidth();
+
+  SmallVector<Value> bits;
+  for (unsigned i = 0; i < oneHotWidth; ++i)
+    bits.push_back(index == BanbaValue(i, indexWidth));
+
+  driveOneHot(BanbaSugar::concatToInt(bits));
+}
+
 /// Returns the number of positions of a type:
 /// the number of bits of an integer,
 /// or the number of elements of an array.
