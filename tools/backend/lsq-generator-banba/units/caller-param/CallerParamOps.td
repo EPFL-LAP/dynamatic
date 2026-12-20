@@ -139,6 +139,22 @@ def Banba_CyclicLeftShiftOp
   let hasVerifier = 1;
 }
 
+def Banba_CyclicPriorityMaskingOp
+    : CallerParamUnit<"cyclic_priority_masking", [SameOperandsAndResultType]> {
+  let arguments = (ins
+      Int:$input,
+      Int:$head_one_hot);
+  let results = (outs
+      Int:$masked);
+
+  let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "CyclicPriorityMasking:",
+        "finds the closest set bit of the input from the head pointer",
+        "(closest being cyclic)"};
+  }];
+}
+
 def Banba_FifoBreakROp
     : CallerParamUnit<"fifo_break_r", [AllTypesMatch<["ins", "outs"]>]> {
   let arguments = (ins
