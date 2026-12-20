@@ -120,4 +120,32 @@ def Banba_CyclicLeftShiftOp
   let hasVerifier = 1;
 }
 
+def Banba_FifoBreakROp
+    : CallerParamUnit<"fifo_break_r", [AllTypesMatch<["ins", "outs"]>]> {
+  let arguments = (ins
+      ClockType:$clk,
+      I1:$rst,
+      Int:$ins,
+      I1:$ins_valid,
+      I1:$outs_ready,
+      I32Attr:$depth);
+  let results = (outs
+      Int:$outs,
+      I1:$outs_valid,
+      I1:$ins_ready);
+
+  let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "FifoBreakR:",
+        "a FIFO that breaks the combinational path of ready,",
+        "and does not break the paths of data and valid.",
+        "ins_ready is 1 when the FIFO is not full.",
+        "When the FIFO is empty, ins goes directly to outs,",
+        "and ins is stored only if outs_ready is 0."};
+  }];
+
+  // The verifier checks 'depth'.
+  let hasVerifier = 1;
+}
+
 #endif // BANBA_CALLER_PARAM_OPS_TD

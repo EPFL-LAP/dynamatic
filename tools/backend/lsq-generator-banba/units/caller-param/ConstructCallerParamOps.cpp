@@ -372,3 +372,156 @@ void CyclicLeftShiftOp::constructRegion() {
 
   driveShifted(shifted);
 }
+
+LogicalResult FifoBreakROp::verify() {
+  if (getDepth() < 1)
+    return emitOpError() << "depth must be at least 1, got " << getDepth();
+
+  return success();
+}
+
+void FifoBreakROp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
+
+  BanbaValue ins = getIns();
+  BanbaValue insValid = getInsValid();
+  BanbaValue outsReady = getOutsReady();
+
+  unsigned bitwidth = cast<IntegerType>(getIns().getType()).getWidth();
+
+  if (getDepth() == 1) {
+    BanbaReg occupiedReg = BanbaSugar::createReg(getClk(),         // clk
+                                                 getRst(),         // rst
+                                                 BanbaValue(0, 1), // resetValue
+                                                 "occupied");      // name
+
+    BanbaReg dataReg =
+        BanbaSugar::createReg(getClk(),                // clk
+                              getRst(),                // rst
+                              BanbaValue(0, bitwidth), // resetValue
+                              "data");                 // name
+
+    BanbaValue occupied = occupiedReg.getValue();
+    BanbaValue data = dataReg.getValue();
+
+    occupiedReg.driveNext((insValid | occupied) & ~outsReady);
+
+    BanbaValue store = ~occupied & insValid & ~outsReady;
+    dataReg.driveNext(BanbaSugar::select(store, ins, data));
+
+    driveOuts(BanbaSugar::select(occupied, data, ins));
+    driveOutsValid(insValid | occupied);
+    driveInsReady(~occupied);
+  } else {
+    unsigned depth = getDepth();
+    unsigned pointerWidth = llvm::Log2_32_Ceil(depth);
+
+    BanbaReg headReg =
+        BanbaSugar::createReg(getClk(),                    // clk
+                              getRst(),                    // rst
+                              BanbaValue(0, pointerWidth), // resetValue
+                              "head");                     // name
+
+    BanbaReg tailReg =
+        BanbaSugar::createReg(getClk(),                    // clk
+                              getRst(),                    // rst
+                              BanbaValue(0, pointerWidth), // resetValue
+                              "tail");                     // name
+
+    BanbaReg fullReg = BanbaSugar::createReg(getClk(),         // clk
+                                             getRst(),         // rst
+                                             BanbaValue(0, 1), // resetValue
+                                             "full");          // name
+
+    BanbaReg emptyReg = BanbaSugar::createReg(getClk(),         // clk
+                                              getRst(),         // rst
+                                              BanbaValue(1, 1), // resetValue
+                                              "empty");         // name
+
+    BanbaValue head = headReg.getValue();
+    BanbaValue tail = tailReg.getValue();
+    BanbaValue full = fullReg.getValue();
+    BanbaValue empty = emptyReg.getValue();
+
+    // When the FIFO is empty and 'outs_ready' is 1,
+    // 'ins' goes directly to 'outs',
+    // and 'ins' is not stored.
+    BanbaValue writeEn = BanbaSugar::createNamedWire(
+        insValid & ~full & ~(empty & outsReady), "write_en");
+
+    BanbaValue readEn =
+        BanbaSugar::createNamedWire(outsReady & ~empty, "read_en");
+
+    WrapAddConstOp tailWrapAdd =
+        BanbaSugar::createOp<WrapAddConstOp>(tail,   // a
+                                             1,      // constant
+                                             depth); // modulo
+
+    WrapAddConstOp headWrapAdd =
+        BanbaSugar::createOp<WrapAddConstOp>(head,   // a
+                                             1,      // constant
+                                             depth); // modulo
+
+    BanbaValue tailPlusOne = tailWrapAdd.getSum();
+    BanbaValue headPlusOne = headWrapAdd.getSum();
+
+    tailReg.driveNext(BanbaSugar::select(writeEn, tailPlusOne, tail));
+    headReg.driveNext(BanbaSugar::select(readEn, headPlusOne, head));
+
+    BanbaValue onlyWrite = writeEn & ~readEn;
+    BanbaValue onlyRead = readEn & ~writeEn;
+
+    // The FIFO becomes full when a token is stored, no token is taken,
+    // and the tail pointer reaches the head pointer.
+    BanbaValue becomesFull = onlyWrite & (tailPlusOne == head);
+    BanbaValue staysFull = full & ~onlyRead;
+
+    // The FIFO becomes empty when a token is taken, no token is stored,
+    // and the head pointer reaches the tail pointer.
+    BanbaValue becomesEmpty = onlyRead & (headPlusOne == tail);
+    BanbaValue staysEmpty = empty & ~onlyWrite;
+
+    fullReg.driveNext(becomesFull | staysFull);
+    emptyReg.driveNext(becomesEmpty | staysEmpty);
+
+    // The one-hot value of the tail pointer has one bit for each slot.
+    Type oneHotType = BanbaSugarScope::getBuilder().getIntegerType(depth);
+
+    // The bit of the slot that the tail pointer points to is 1.
+    BanbaValue tailOneHot =
+        BanbaSugar::createOp<IntToOneHotOp>(oneHotType, // type of one_hot
+                                            tail)       // index
+            .getOneHot();
+
+    // Each slot is a register.
+    // - When 'write_en' is 1,
+    //   the slot that the tail pointer points to takes 'ins'.
+    // - A slot keeps its value otherwise.
+    SmallVector<Value> slotValues;
+    for (unsigned i = 0; i < depth; ++i) {
+      BanbaReg slotReg =
+          BanbaSugar::createReg(getClk(),                     // clk
+                                getRst(),                     // rst
+                                BanbaValue(0, bitwidth),      // resetValue
+                                "slot_" + std::to_string(i)); // name
+
+      BanbaValue slotValue = slotReg.getValue();
+
+      slotReg.driveNext(
+          BanbaSugar::select(writeEn & tailOneHot[i], ins, slotValue));
+
+      slotValues.push_back(slotValue);
+    }
+
+    // 'valueAtHead' is the value of the slot that the head pointer points to.
+    BanbaValue valueAtHead = BanbaSugar::concatToArray(slotValues)[head];
+
+    // - When the FIFO is empty, 'outs' is 'ins'.
+    // - When the FIFO is not empty, 'outs' is 'valueAtHead'.
+    driveOuts(BanbaSugar::select(empty, ins, valueAtHead));
+    driveOutsValid(insValid | ~empty);
+    driveInsReady(~full);
+  }
+}

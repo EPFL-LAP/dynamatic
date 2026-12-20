@@ -137,6 +137,20 @@ public:
         .getResult();
   }
 
+  /// `x[index]` reads element `index` of an array, at a non-constant index,
+  /// as a CIRCT hw.array_get operation.
+  /// `x` must be an array: an integer is not supported yet.
+  /// `index` must have clog2(number of elements) bits.
+  BanbaValue operator[](BanbaValue index) const {
+    assert(llvm::isa<circt::hw::ArrayType>(value.getType()) &&
+           "only an array can be indexed with a non-constant index");
+
+    return circt::hw::ArrayGetOp::create(BanbaSugarScope::getBuilder(),
+                                         BanbaSugarScope::getLoc(), value,
+                                         index)
+        .getResult();
+  }
+
 private:
   Value value;
 };
@@ -174,6 +188,14 @@ inline BanbaValue operator|(BanbaValue lhs, BanbaValue rhs) {
   return circt::comb::OrOp::create(BanbaSugarScope::getBuilder(),
                                    BanbaSugarScope::getLoc(), lhs, rhs)
       .getResult();
+}
+
+/// `~a` creates the NOT of an integer: each bit of `a` is inverted.
+/// CIRCT has no NOT operation,
+/// so the NOT is a CIRCT comb.xor operation of `a` with all ones.
+inline BanbaValue operator~(BanbaValue operand) {
+  return circt::comb::createOrFoldNot(BanbaSugarScope::getBuilder(),
+                                      BanbaSugarScope::getLoc(), operand);
 }
 
 /// `a - b` creates the subtraction of two integers,
