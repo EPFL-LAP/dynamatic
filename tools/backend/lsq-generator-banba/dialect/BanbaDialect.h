@@ -12,6 +12,7 @@
 #include "mlir/IR/RegionKindInterface.h"
 #include "mlir/IR/Types.h"
 #include "mlir/IR/Value.h"
+#include "mlir/Interfaces/InferTypeOpInterface.h"
 #include "llvm/ADT/SmallVector.h"
 #include "llvm/ADT/StringRef.h"
 #include <optional>
@@ -124,6 +125,17 @@ void setModComment(Operation *op, StringRef line);
 /// - Without the attribute "banba.mod_comment" on 'op',
 ///   the result is std::nullopt.
 std::optional<SmallVector<StringRef>> getModComment(Operation *op);
+
+/// Adds a line at the end of the module comment of a unit.
+///
+/// A unit uses this for a line that is built from a value,
+/// so that the constant lines of the module comment stay in the tablegen.
+/// e.g. banba.wrap_sub adds a line that names its modulo.
+///
+/// - 'op' is the unit.
+///   'op' must already have a module comment.
+/// - 'line' is the line.
+void appendToModComment(Operation *op, StringRef line);
 
 } // namespace banba
 

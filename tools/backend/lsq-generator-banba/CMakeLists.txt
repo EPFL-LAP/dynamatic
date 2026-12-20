@@ -11,6 +11,7 @@ set(LLVM_OPTIONAL_SOURCES lsq-generator-banba.cpp)
 # The library of the banba dialect, linked by lsq-generator-banba
 add_mlir_library(BanbaDialect
   dialect/BanbaDialect.cpp
+  units/caller-param/ConstructCallerParamOps.cpp
   units/lsq/ConstructLsq.cpp
   units/group-allocator/ConstructSharedGroupAllocator.cpp
   passes/LowerToHw.cpp

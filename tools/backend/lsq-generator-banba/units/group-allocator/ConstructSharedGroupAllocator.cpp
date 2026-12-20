@@ -81,8 +81,19 @@ void shared::GroupAllocatorOp::constructRegion() {
 
 void shared::FreeEntryCalcOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+  ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
 
   setModComment(getOperation(), ModComment);
+
+  WrapSubOp ldWrapSub =
+      BanbaSugar::createOp<WrapSubOp>(getLdQHead(),              // a
+                                      getLdQTail(),              // b
+                                      archConfig.getLdQDepth()); // modulo
+
+  WrapSubOp stWrapSub =
+      BanbaSugar::createOp<WrapSubOp>(getStQHead(),              // a
+                                      getStQTail(),              // b
+                                      archConfig.getStQDepth()); // modulo
 }
 
 void shared::ReadyGenOp::constructRegion() {

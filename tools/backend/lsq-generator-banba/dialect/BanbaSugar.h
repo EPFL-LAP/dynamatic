@@ -121,6 +121,21 @@ inline BanbaValue createNamedWire(BanbaValue value, StringRef name) {
       .getResult();
 }
 
+/// Banba uses createOp to create an operation in one short line,
+/// instead of the boilerplate that MLIR needs to create an operation.
+/// createOp is for an operation that is defined with CallerParamUnit:
+/// the inputs of the operation must exist when the operation is created.
+/// The arguments of createOp are the inputs of the operation,
+/// followed by the attributes of the operation.
+/// e.g. `BanbaSugar::createOp<WrapSubOp>(a, b, modulo)`
+template <typename OpT, typename... Args>
+OpT createOp(Args &&...args) {
+  OpT op = OpT::create(BanbaSugarScope::getBuilder(), BanbaSugarScope::getLoc(),
+                       std::forward<Args>(args)...);
+  op.constructRegion();
+  return op;
+}
+
 /// Banba uses createOpFromConfig to create an operation in one short line,
 /// instead of the boilerplate that MLIR needs to create an operation.
 /// The types of the operation must be known from the configs alone,

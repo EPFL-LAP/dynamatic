@@ -3,6 +3,7 @@
 
 include "mlir/IR/OpBase.td"
 include "mlir/IR/RegionKindInterface.td"
+include "mlir/Interfaces/InferTypeOpInterface.td"
 include "BanbaConfig.td"
 
 def Banba_Dialect : Dialect {
@@ -147,7 +148,39 @@ class ConfigParamUnit<string mnemonic, list<Trait> traits = []>
   let regions = (region SizedRegion<1>:$body);
 }
 
+// Banba uses CallerParamUnit to define a unit in tablegen
+// without repeated boilerplate.
+//
+// The unit gets the type of each input and each output
+// from the code that creates the unit, and not from the configs.
+// This allows a small unit to be used in several places
+// with different bitwidths.
+// e.g. the cyclic subtraction is used once for each queue.
+//
+// The inputs are passed when the unit is created.
+// The unit therefore has no placeholders for the inputs,
+// and no named drivers for the inputs.
+//
+// The unit still has a placeholder for each output.
+// The placeholders for the outputs are created after the unit is created,
+// so the type of each placeholder is read from the unit itself.
+//
+// CallerParamUnit adds to the unit:
+// - GraphRegion: the operations inside the unit can be in any order.
+// - HasNamedResultDrivers: a named driver for each output.
+// - PortNames: the name of each input and each output.
+// - ConstructsRegion: constructRegion, which builds the inside of the unit.
+// - One region, which holds the inside of the unit.
+class CallerParamUnit<string mnemonic, list<Trait> traits = []>
+    : Op<Banba_Dialect, mnemonic,
+    [GraphRegion, HasNamedResultDrivers,
+     DeclareOpInterfaceMethods<PortNames>,
+     DeclareOpInterfaceMethods<ConstructsRegion>] # traits> {
+  let regions = (region SizedRegion<1>:$body);
+}
+
 include "CommonOps.td"
+include "../units/caller-param/CallerParamOps.td"
 include "../units/lsq/LsqOp.td"
 include "../units/group-allocator/GroupAllocatorOps.td"
 
