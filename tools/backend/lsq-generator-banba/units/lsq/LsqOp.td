@@ -10,14 +10,14 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       ClockType:$clk,
       I1:$rst,
       // From the circuit
-      ArrayI1:$group_init_valid,
+      Int:$group_init_valid,
       ArrayInt:$ld_port_addr,
-      ArrayI1:$ld_port_addr_valid,
-      ArrayI1:$ld_port_data_ready,
+      Int:$ld_port_addr_valid,
+      Int:$ld_port_data_ready,
       ArrayInt:$st_port_addr,
-      ArrayI1:$st_port_addr_valid,
+      Int:$st_port_addr_valid,
       ArrayInt:$st_port_data,
-      ArrayI1:$st_port_data_valid,
+      Int:$st_port_data_valid,
       // From the memory
       I1:$rd_req_ready,
       I1:$rd_resp_valid,
@@ -28,12 +28,12 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       Int:$wr_resp_id);
   let results = (outs
       // To the circuit
-      ArrayI1:$group_init_ready,
-      ArrayI1:$ld_port_addr_ready,
+      Int:$group_init_ready,
+      Int:$ld_port_addr_ready,
       ArrayInt:$ld_port_data,
-      ArrayI1:$ld_port_data_valid,
-      ArrayI1:$st_port_addr_ready,
-      ArrayI1:$st_port_data_ready,
+      Int:$ld_port_data_valid,
+      Int:$st_port_addr_ready,
+      Int:$st_port_data_ready,
       // To the memory
       I1:$rd_req_valid,
       Int:$rd_req_id,
@@ -63,14 +63,14 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       unsigned ldPointerWidth = archConfig.getLdPointerWidth();
       return {t.Clock(),                       // clk
               t.Int(1),                        // rst
-              t.Array(numGroups, 1),           // group_init_valid
+              t.Int(numGroups),                // group_init_valid
               t.Array(numLdPorts, addrWidth),  // ld_port_addr
-              t.Array(numLdPorts, 1),          // ld_port_addr_valid
-              t.Array(numLdPorts, 1),          // ld_port_data_ready
+              t.Int(numLdPorts),               // ld_port_addr_valid
+              t.Int(numLdPorts),               // ld_port_data_ready
               t.Array(numStPorts, addrWidth),  // st_port_addr
-              t.Array(numStPorts, 1),          // st_port_addr_valid
+              t.Int(numStPorts),               // st_port_addr_valid
               t.Array(numStPorts, dataWidth),  // st_port_data
-              t.Array(numStPorts, 1),          // st_port_data_valid
+              t.Int(numStPorts),               // st_port_data_valid
               t.Int(1),                        // rd_req_ready
               t.Int(1),                        // rd_resp_valid
               t.Int(ldPointerWidth),           // rd_resp_id
@@ -90,12 +90,12 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       unsigned addrWidth = kernelConfig.getAddrWidth();
       unsigned dataWidth = kernelConfig.getDataWidth();
       unsigned ldPointerWidth = archConfig.getLdPointerWidth();
-      return {t.Array(numGroups, 1),           // group_init_ready
-              t.Array(numLdPorts, 1),          // ld_port_addr_ready
+      return {t.Int(numGroups),                // group_init_ready
+              t.Int(numLdPorts),               // ld_port_addr_ready
               t.Array(numLdPorts, dataWidth),  // ld_port_data
-              t.Array(numLdPorts, 1),          // ld_port_data_valid
-              t.Array(numStPorts, 1),          // st_port_addr_ready
-              t.Array(numStPorts, 1),          // st_port_data_ready
+              t.Int(numLdPorts),               // ld_port_data_valid
+              t.Int(numStPorts),               // st_port_addr_ready
+              t.Int(numStPorts),               // st_port_data_ready
               t.Int(1),                        // rd_req_valid
               t.Int(ldPointerWidth),           // rd_req_id
               t.Int(addrWidth),                // rd_req_addr
