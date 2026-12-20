@@ -4,8 +4,6 @@
 def BanbaShared_GroupAllocatorOp : ConfigParamUnit<"shared.group_allocator"> {
   let cppNamespace = "::banba::shared";
 
-  let summary = "The group allocator of an LSQ with shared queues";
-
   let arguments = (ins
       ClockType:$clk,
       I1:$rst,
@@ -27,6 +25,53 @@ def BanbaShared_GroupAllocatorOp : ConfigParamUnit<"shared.group_allocator"> {
       ArrayInt:$st_q_port_idx);
 
   let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "Group Allocator:",
+        "manages entry allocation for the Load-Store Queue (LSQ).",
+        "",
+        "Dynamatic's circuits have no encoding of program order,",
+        "and so the group allocator unit of the LSQ has the",
+        "program order of memory accesses in each basic block",
+        "stored in Read-Only Memory (ROM).",
+        "",
+        "Each group corresponds to a basic block,",
+        "and so the allocation of a group is the allocation",
+        "of one queue entry per memory access",
+        "in that basic block,",
+        "and the updating of the order matrix to contain",
+        "the order of those accesses,",
+        "based on the order stored in ROM.",
+        "",
+        "Sub-components:",
+        "",
+        "1. Free Entry Calculation:",
+        "   the number of free entries in each queue,",
+        "   from its head and tail pointers,",
+        "",
+        "2. Ready Generation:",
+        "   checks if there is sufficient space in the queues",
+        "   to allocate a group",
+        "",
+        "3. Port Index Generation:",
+        "   drives the port index inputs of both queues",
+        "   so that the newly allocated queue entries",
+        "   know which port they belong to",
+        "",
+        "4. Order Matrix Generation:",
+        "   Generates a partial order matrix",
+        "   representing only the newly allocated group,",
+        "   already shifted based on the queue pointers",
+        "   so it can be easily combined",
+        "   with the current order matrix",
+        "",
+        "5. Number of Loads and Stores Generation:",
+        "   Shallow wrapper that reads the number",
+        "   of loads and stores of the group being allocated",
+        "   from ROM",
+        "",
+        "6. Allocating Generation:",
+        "   Drives the per-entry allocating input of each queue"};
+
     static SmallVector<Type>
     getExpectedOperandTypes(ArchConfigAttr archConfig,
                             KernelConfigAttr kernelConfig) {
@@ -71,8 +116,6 @@ def BanbaShared_GroupAllocatorOp : ConfigParamUnit<"shared.group_allocator"> {
 def BanbaShared_FreeEntryCalcOp : ConfigParamUnit<"shared.free_entry_calc"> {
   let cppNamespace = "::banba::shared";
 
-  let summary = "Calculates the number of free entries in each queue";
-
   let arguments = (ins
       Int:$ld_q_head,
       Int:$ld_q_tail,
@@ -85,6 +128,15 @@ def BanbaShared_FreeEntryCalcOp : ConfigParamUnit<"shared.free_entry_calc"> {
       Int:$st_num_free_entries);
 
   let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "Free Entry Calculation:",
+        "Calculates the number of free entries in each queue,",
+        "by cyclic subtraction (WrapSub) of the head and tail pointers.",
+        "The subtraction is ambiguous when head == tail (empty or full).",
+        "We use a mux on the queue's empty flag to resolve it,",
+        "outputting the maximum queue size when empty",
+        "and the WrapSub result otherwise."};
+
     static SmallVector<Type>
     getExpectedOperandTypes(ArchConfigAttr archConfig,
                             KernelConfigAttr kernelConfig) {
@@ -114,8 +166,6 @@ def BanbaShared_FreeEntryCalcOp : ConfigParamUnit<"shared.free_entry_calc"> {
 def BanbaShared_ReadyGenOp : ConfigParamUnit<"shared.ready_gen"> {
   let cppNamespace = "::banba::shared";
 
-  let summary = "Checks, for each group, if both queues have enough free entries";
-
   let arguments = (ins
       Int:$ld_num_free_entries,
       Int:$st_num_free_entries);
@@ -123,6 +173,13 @@ def BanbaShared_ReadyGenOp : ConfigParamUnit<"shared.ready_gen"> {
       Int:$group_init_ready);
 
   let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "Ready Signal Generation:",
+        "for each group, compare the available space in each queue",
+        "to the space required to allocate that group.",
+        "A group is ready only if there is enough space",
+        "for both its loads and its stores."};
+
     static SmallVector<Type>
     getExpectedOperandTypes(ArchConfigAttr archConfig,
                             KernelConfigAttr kernelConfig) {
@@ -146,8 +203,6 @@ def BanbaShared_ReadyGenOp : ConfigParamUnit<"shared.ready_gen"> {
 def BanbaShared_PortIdxGenOp : ConfigParamUnit<"shared.port_idx_gen"> {
   let cppNamespace = "::banba::shared";
 
-  let summary = "Generates the port index of each newly allocated queue entry";
-
   let arguments = (ins
       Int:$group_allocate,
       Int:$ld_q_tail,
@@ -157,6 +212,12 @@ def BanbaShared_PortIdxGenOp : ConfigParamUnit<"shared.port_idx_gen"> {
       ArrayInt:$st_q_port_idx);
 
   let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "Port Index Generation:",
+        "ROM-lookup the source port of each entry",
+        "of the allocating group,",
+        "then CyclicLeftShift by each queue's tail to align it."};
+
     static SmallVector<Type>
     getExpectedOperandTypes(ArchConfigAttr archConfig,
                             KernelConfigAttr kernelConfig) {
@@ -186,8 +247,6 @@ def BanbaShared_PortIdxGenOp : ConfigParamUnit<"shared.port_idx_gen"> {
 def BanbaShared_OrderMatrixGenOp : ConfigParamUnit<"shared.order_matrix_gen"> {
   let cppNamespace = "::banba::shared";
 
-  let summary = "Generates the order matrix of the newly allocated group";
-
   let arguments = (ins
       Int:$group_allocate,
       Int:$ld_q_tail,
@@ -196,6 +255,14 @@ def BanbaShared_OrderMatrixGenOp : ConfigParamUnit<"shared.order_matrix_gen"> {
       ArrayInt:$store_is_older_ga);
 
   let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "Order Matrix Generation:",
+        "for the allocating group,",
+        "ROM-lookup which stores come before each load,",
+        "first builds an un-shifted partial load-store order matrix,",
+        "then CyclicLeftShift it twice, by st_q_tail and ld_q_tail,",
+        "to match the partial order matrix with the LSQ's main order matrix."};
+
     static SmallVector<Type>
     getExpectedOperandTypes(ArchConfigAttr archConfig,
                             KernelConfigAttr kernelConfig) {
@@ -223,8 +290,6 @@ def BanbaShared_NumLoadsStoresGenOp
     : ConfigParamUnit<"shared.num_loads_stores_gen"> {
   let cppNamespace = "::banba::shared";
 
-  let summary = "Outputs the number of loads and stores of the allocating group";
-
   let arguments = (ins
       Int:$group_allocate);
   let results = (outs
@@ -232,6 +297,11 @@ def BanbaShared_NumLoadsStoresGenOp
       Int:$num_stores);
 
   let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "Number of Loads and Stores Generation:",
+        "for the allocating group,",
+        "ROM-lookup the number of loads and the number of stores."};
+
     static SmallVector<Type>
     getExpectedOperandTypes(ArchConfigAttr archConfig,
                             KernelConfigAttr kernelConfig) {
@@ -255,8 +325,6 @@ def BanbaShared_NumLoadsStoresGenOp
 def BanbaShared_AllocatingGenOp : ConfigParamUnit<"shared.allocating_gen"> {
   let cppNamespace = "::banba::shared";
 
-  let summary = "Generates which entries of each queue are allocating";
-
   let arguments = (ins
       Int:$num_loads,
       Int:$num_stores,
@@ -267,6 +335,13 @@ def BanbaShared_AllocatingGenOp : ConfigParamUnit<"shared.allocating_gen"> {
       Int:$st_q_allocating);
 
   let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "Allocating:",
+        "the per-entry allocation masks for both queues.",
+        "For each queue, create an unshifted bitmask,",
+        "then CyclicLeftShift it by the queue tail pointer",
+        "to rotate the block of 1s to start at the tail position."};
+
     static SmallVector<Type>
     getExpectedOperandTypes(ArchConfigAttr archConfig,
                             KernelConfigAttr kernelConfig) {

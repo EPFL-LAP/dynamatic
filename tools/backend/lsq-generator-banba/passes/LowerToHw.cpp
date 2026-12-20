@@ -3,6 +3,7 @@
 #include "circt/Dialect/HW/HWAttributes.h"
 #include "circt/Dialect/HW/HWOps.h"
 #include "circt/Dialect/HW/PortImplementation.h"
+#include "circt/Dialect/SV/SVOps.h"
 #include "mlir/IR/Builders.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/StringMap.h"
@@ -119,6 +120,8 @@ static void setOutputFileInHW(Operation *op, StringRef outputFile) {
 ///   that CIRCT exports the hw.module to.
 /// - The hw.module has an input port for each input of 'op',
 ///   and an output port for each output of 'op'.
+/// - If 'op' has a module comment,
+///   the module comment is printed above the hw.module.
 ///
 /// Returns the hw.module.
 static circt::hw::HWModuleOp createHWModule(OpBuilder &builder, ModuleOp modOp,
@@ -132,6 +135,30 @@ static circt::hw::HWModuleOp createHWModule(OpBuilder &builder, ModuleOp modOp,
   // - At the end of this function, 'guard' puts 'builder' back there.
   OpBuilder::InsertionGuard guard(builder);
   builder.setInsertionPointToEnd(modOp.getBody());
+
+  // We print the module comment of 'op' above the hw.module of 'op'.
+  // - We use sv.verbatim: CIRCT exports the text of a sv.verbatim unchanged.
+  // - Each line of the module comment gets "// " at the start.
+  //   An empty line becomes "//".
+  // - The sv.verbatim gets 'outputFile',
+  //   so that CIRCT exports the sv.verbatim
+  //   into the same SystemVerilog file as the hw.module.
+  // - We do not use the attribute "comment" of hw.module:
+  //   CIRCT fails on an empty line in the attribute "comment".
+  if (std::optional<SmallVector<StringRef>> commentLines = getModComment(op)) {
+    std::string comment;
+    for (StringRef line : *commentLines) {
+      if (!comment.empty())
+        comment += "\n";
+
+      comment += "//";
+      if (!line.empty())
+        comment += (" " + line).str();
+    }
+
+    auto commentOp = circt::sv::VerbatimOp::create(builder, loc, comment);
+    setOutputFileInHW(commentOp, outputFile);
+  }
 
   // A hw.module with a port for each input and output of 'op'.
   circt::hw::HWModuleOp hwMod = circt::hw::HWModuleOp::create(

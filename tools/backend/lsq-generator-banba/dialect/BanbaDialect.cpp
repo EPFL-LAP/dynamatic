@@ -47,6 +47,39 @@ std::optional<llvm::StringRef> banba::getOutputFile(mlir::Operation *op) {
   return fileAttr.getValue();
 }
 
+/// We use the attribute "banba.mod_comment"
+/// to specify the comment above the SystemVerilog module of a unit.
+static constexpr llvm::StringLiteral modCommentAttrName = "banba.mod_comment";
+
+void banba::setModComment(Operation *op, ArrayRef<StringRef> lines) {
+  // 'getStrArrayAttr' makes an array attribute
+  // with a string attribute for each line.
+  Builder builder(op->getContext());
+  op->setAttr(modCommentAttrName, builder.getStrArrayAttr(lines));
+}
+
+void banba::setModComment(Operation *op, StringRef line) {
+  // An 'ArrayRef' made from 'line' is a list with the one entry 'line'.
+  setModComment(op, ArrayRef<StringRef>(line));
+}
+
+std::optional<SmallVector<StringRef>> banba::getModComment(Operation *op) {
+  // 'getAttrOfType' returns a null attribute
+  // when 'op' has no attribute "banba.mod_comment".
+  auto linesAttr = op->getAttrOfType<ArrayAttr>(modCommentAttrName);
+
+  // We return std::nullopt instead of the null attribute, just for clarity.
+  if (!linesAttr)
+    return std::nullopt;
+
+  // 'getAsRange' gives each entry of 'linesAttr' as a string attribute.
+  SmallVector<StringRef> lines;
+  for (StringAttr line : linesAttr.getAsRange<StringAttr>())
+    lines.push_back(line.getValue());
+
+  return lines;
+}
+
 //===----------------------------------------------------------------------===//
 // Drivers
 //===----------------------------------------------------------------------===//
