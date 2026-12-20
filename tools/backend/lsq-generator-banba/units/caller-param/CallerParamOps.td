@@ -59,4 +59,27 @@ def Banba_OneHotMuxOp
   let hasVerifier = 1;
 }
 
+def Banba_CyclicLeftShiftOp
+    : CallerParamUnit<"cyclic_left_shift",
+                      [AllTypesMatch<["data", "shifted"]>]> {
+  let arguments = (ins
+      AnyTypeOf<[Int, ArrayInt]>:$data,
+      Int:$shift_amount);
+  let results = (outs
+      AnyTypeOf<[Int, ArrayInt]>:$shifted);
+
+  let extraClassDeclaration = [{
+    static constexpr StringRef ModComment[] = {
+        "CyclicLeftShift:",
+        "rotates data to the left by shift_amount positions.",
+        "A position is a bit of an integer, or an element of an array.",
+        "Position i of data becomes position i + shift_amount of shifted,",
+        "modulo the number of positions."};
+  }];
+
+  // The verifier checks the number of positions of 'data'
+  // and the bitwidth of 'shift_amount'.
+  let hasVerifier = 1;
+}
+
 #endif // BANBA_CALLER_PARAM_OPS_TD

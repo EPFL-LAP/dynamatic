@@ -198,6 +198,71 @@ void shared::NumLoadsStoresGenOp::constructRegion() {
 
 void shared::AllocatingGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+  ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
+  KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();
 
   setModComment(getOperation(), ModComment);
+
+  // The loads and the stores are handled in the same way.
+  // - Bit i of the unshifted mask is 1 when the number of loads
+  //   of the allocating group is larger than i.
+  //   e.g. 2 loads give the mask 0011
+  // - No group has more loads than 'maxNumLoads',
+  //   so we only compare for the bits below 'maxNumLoads',
+  //   and the other bits of the mask are zero.
+  // - When no group has a load, the whole mask is zero.
+  // - The CyclicLeftShiftOp rotates the mask by the tail pointer,
+  //   so that the block of 1s starts at the tail of the queue.
+  ArrayRef<int32_t> numLdsPerGroup = kernelConfig.getNumLdsPerGroup();
+  unsigned maxNumLoads =
+      *std::max_element(numLdsPerGroup.begin(), numLdsPerGroup.end());
+
+  SmallVector<Value> ldQAllocatingBits;
+  for (unsigned entry = 0; entry < maxNumLoads; ++entry) {
+    BanbaValue entryIndex(entry, archConfig.getNumLoadsWidth());
+    ldQAllocatingBits.push_back(getNumLoads() > entryIndex);
+  }
+
+  Value ldQAllocatingUnshifted;
+  if (maxNumLoads > 0) {
+    ldQAllocatingUnshifted = BanbaSugar::zext(
+        BanbaSugar::concatToInt(ldQAllocatingBits), archConfig.getLdQDepth());
+  } else {
+    ldQAllocatingUnshifted = BanbaValue(0, archConfig.getLdQDepth());
+  }
+
+  BanbaValue ldQAllocatingUnshiftedWire = BanbaSugar::createNamedWire(
+      ldQAllocatingUnshifted, "ld_q_allocating_unshifted");
+
+  CyclicLeftShiftOp ldQAllocating = BanbaSugar::createOp<CyclicLeftShiftOp>(
+      ldQAllocatingUnshiftedWire, // data
+      getLdQTail());              // shift_amount
+
+  ArrayRef<int32_t> numStsPerGroup = kernelConfig.getNumStsPerGroup();
+  unsigned maxNumStores =
+      *std::max_element(numStsPerGroup.begin(), numStsPerGroup.end());
+
+  SmallVector<Value> stQAllocatingBits;
+  for (unsigned entry = 0; entry < maxNumStores; ++entry) {
+    BanbaValue entryIndex(entry, archConfig.getNumStoresWidth());
+    stQAllocatingBits.push_back(getNumStores() > entryIndex);
+  }
+
+  Value stQAllocatingUnshifted;
+  if (maxNumStores > 0) {
+    stQAllocatingUnshifted = BanbaSugar::zext(
+        BanbaSugar::concatToInt(stQAllocatingBits), archConfig.getStQDepth());
+  } else {
+    stQAllocatingUnshifted = BanbaValue(0, archConfig.getStQDepth());
+  }
+
+  BanbaValue stQAllocatingUnshiftedWire = BanbaSugar::createNamedWire(
+      stQAllocatingUnshifted, "st_q_allocating_unshifted");
+
+  CyclicLeftShiftOp stQAllocating = BanbaSugar::createOp<CyclicLeftShiftOp>(
+      stQAllocatingUnshiftedWire, // data
+      getStQTail());              // shift_amount
+
+  driveLdQAllocating(ldQAllocating.getShifted());
+  driveStQAllocating(stQAllocating.getShifted());
 }
