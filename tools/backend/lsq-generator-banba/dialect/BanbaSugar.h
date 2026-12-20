@@ -2,6 +2,7 @@
 #define BANBA_SUGAR_H
 
 #include "BanbaDialect.h"
+#include "circt/Dialect/HW/HWOps.h"
 #include "mlir/IR/Builders.h"
 
 namespace banba {
@@ -82,7 +83,35 @@ private:
   KernelConfigAttr kernelConfig;
 };
 
+/// Banba uses a BanbaValue object
+/// to allow the use of syntactic sugar on an MLIR value.
+/// A BanbaValue object holds one MLIR value.
+/// An MLIR value converts to a BanbaValue object, and back,
+/// without an explicit conversion in the code.
+class BanbaValue {
+public:
+  BanbaValue(Value value) : value(value) {}
+
+  operator Value() const { return value; }
+
+private:
+  Value value;
+};
+
 namespace BanbaSugar {
+
+/// The default CIRCT rules can result in opaque wire names,
+/// which can make the SystemVerilog output hard to read.
+/// Calling this function on a value allows the name
+/// of the corresponding SystemVerilog wire to be manually specified.
+inline BanbaValue createNamedWire(BanbaValue value, StringRef name) {
+  Value mlirValue = value;
+  assert(mlirValue.getDefiningOp() && "cannot name a block argument");
+
+  return circt::hw::WireOp::create(BanbaSugarScope::getBuilder(),
+                                   BanbaSugarScope::getLoc(), mlirValue, name)
+      .getResult();
+}
 
 /// Banba uses createOpFromConfig to create an operation in one short line,
 /// instead of the boilerplate that MLIR needs to create an operation.

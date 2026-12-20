@@ -24,6 +24,18 @@ void shared::GroupAllocatorOp::constructRegion() {
   shared::AllocatingGenOp allocatingGen =
       BanbaSugar::createOpFromConfig<shared::AllocatingGenOp>();
 
+  BanbaValue ldNumFreeEntries = BanbaSugar::createNamedWire(
+      freeEntryCalc.getLdNumFreeEntries(), "ld_num_free_entries");
+
+  BanbaValue stNumFreeEntries = BanbaSugar::createNamedWire(
+      freeEntryCalc.getStNumFreeEntries(), "st_num_free_entries");
+
+  BanbaValue numLoads =
+      BanbaSugar::createNamedWire(numLoadsStoresGen.getNumLoads(), "num_loads");
+
+  BanbaValue numStores = BanbaSugar::createNamedWire(
+      numLoadsStoresGen.getNumStores(), "num_stores");
+
   freeEntryCalc.driveLdQHead(getLdQHead());
   freeEntryCalc.driveLdQTail(getLdQTail());
   freeEntryCalc.driveStQHead(getStQHead());
@@ -31,8 +43,8 @@ void shared::GroupAllocatorOp::constructRegion() {
   freeEntryCalc.driveLdQEmpty(getLdQEmpty());
   freeEntryCalc.driveStQEmpty(getStQEmpty());
 
-  readyGen.driveLdNumFreeEntries(freeEntryCalc.getLdNumFreeEntries());
-  readyGen.driveStNumFreeEntries(freeEntryCalc.getStNumFreeEntries());
+  readyGen.driveLdNumFreeEntries(ldNumFreeEntries);
+  readyGen.driveStNumFreeEntries(stNumFreeEntries);
 
   portIdxGen.driveLdQTail(getLdQTail());
   portIdxGen.driveStQTail(getStQTail());
@@ -40,16 +52,16 @@ void shared::GroupAllocatorOp::constructRegion() {
   orderMatrixGen.driveLdQTail(getLdQTail());
   orderMatrixGen.driveStQTail(getStQTail());
 
-  allocatingGen.driveNumLoads(numLoadsStoresGen.getNumLoads());
-  allocatingGen.driveNumStores(numLoadsStoresGen.getNumStores());
+  allocatingGen.driveNumLoads(numLoads);
+  allocatingGen.driveNumStores(numStores);
   allocatingGen.driveLdQTail(getLdQTail());
   allocatingGen.driveStQTail(getStQTail());
 
   driveGroupInitReady(readyGen.getGroupInitReady());
   driveLdQAllocating(allocatingGen.getLdQAllocating());
-  driveNumLoads(numLoadsStoresGen.getNumLoads());
+  driveNumLoads(numLoads);
   driveStQAllocating(allocatingGen.getStQAllocating());
-  driveNumStores(numLoadsStoresGen.getNumStores());
+  driveNumStores(numStores);
   driveStoreIsOlderGa(orderMatrixGen.getStoreIsOlderGa());
   driveLdQPortIdx(portIdxGen.getLdQPortIdx());
   driveStQPortIdx(portIdxGen.getStQPortIdx());

@@ -27,6 +27,7 @@ namespace banba {
 using banba_config::ArchConfigAttr;
 using banba_config::KernelConfigAttr;
 using llvm::SmallVector;
+using llvm::StringRef;
 using mlir::Type;
 using mlir::Value;
 using mlir::OpTrait::TraitBase;
