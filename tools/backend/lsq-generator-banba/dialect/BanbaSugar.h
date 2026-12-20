@@ -5,6 +5,7 @@
 #include "circt/Dialect/Comb/CombOps.h"
 #include "circt/Dialect/HW/HWOps.h"
 #include "circt/Dialect/SV/SVOps.h"
+#include "circt/Dialect/Seq/SeqOps.h"
 #include "mlir/IR/Builders.h"
 
 namespace banba {
@@ -138,6 +139,27 @@ public:
 
 private:
   Value value;
+};
+
+/// Banba uses a BanbaReg object for a register.
+/// The input of a register can depend on the output of the register,
+/// e.g. the next value of a pointer is worked out from the pointer.
+/// So a register is created before its input exists,
+/// in the same way as a unit that is created with createOpFromConfig:
+/// - `BanbaSugar::createReg` creates the register,
+///   with a placeholder as the input of the register.
+/// - `getValue` is the output of the register.
+/// - `driveNext` later sets the input of the register to a real value.
+class BanbaReg {
+public:
+  explicit BanbaReg(circt::seq::CompRegOp reg) : reg(reg) {}
+
+  BanbaValue getValue() { return reg.getData(); }
+
+  void driveNext(Value next) { driveOperand(reg.getOperation(), 0, next); }
+
+private:
+  circt::seq::CompRegOp reg;
 };
 
 /// `a & b` creates the AND of two integers, as a CIRCT comb.and operation.
@@ -319,6 +341,32 @@ inline BanbaValue zeroValue(Type type) {
   unsigned bitwidth = circt::hw::getBitWidth(type);
 
   return castTo(BanbaValue(0, bitwidth), type);
+}
+
+/// `createReg(clk, rst, resetValue, name)` creates a register,
+/// as a CIRCT seq.compreg operation.
+/// - The register takes its next value at each rising edge of `clk`.
+/// - When `rst` is 1 at a rising edge of `clk`,
+///   the register takes `resetValue` instead.
+/// - The register has the type of `resetValue`.
+/// - `name` is the name of the register in the SystemVerilog.
+/// - The input of the register is a placeholder,
+///   until `driveNext` sets the next value of the register.
+inline BanbaReg createReg(Value clk, Value rst, BanbaValue resetValue,
+                          StringRef name) {
+  mlir::OpBuilder &builder = BanbaSugarScope::getBuilder();
+  mlir::Location loc = BanbaSugarScope::getLoc();
+
+  Value mlirResetValue = resetValue;
+  Value placeholder =
+      PlaceholderOp::create(builder, loc, mlirResetValue.getType()).getValue();
+
+  return BanbaReg(circt::seq::CompRegOp::create(builder, loc,
+                                                placeholder,    // input
+                                                clk,            // clk
+                                                rst,            // reset
+                                                mlirResetValue, // resetValue
+                                                name));         // name
 }
 
 /// `comment(lines)` creates a comment
