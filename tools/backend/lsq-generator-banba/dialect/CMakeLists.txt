@@ -1,3 +1,9 @@
+# By default, the tablegen rules below only notice a change to Banba.td.
+# With LLVM_TARGET_DEPENDS, the rules also notice a change
+# to each other .td file of lsq-generator-banba.
+file(GLOB_RECURSE LLVM_TARGET_DEPENDS CONFIGURE_DEPENDS
+  ${CMAKE_CURRENT_SOURCE_DIR}/../*.td)
+
 # Generate the C++ code of the dialect, of its operations and of its interfaces
 set(LLVM_TARGET_DEFINITIONS Banba.td)
 mlir_tablegen(BanbaDialect.h.inc -gen-dialect-decls -dialect=banba)
