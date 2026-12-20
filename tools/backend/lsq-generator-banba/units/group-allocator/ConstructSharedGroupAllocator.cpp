@@ -6,6 +6,8 @@ using namespace banba;
 void shared::GroupAllocatorOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
+  setModComment(getOperation(), ModComment);
+
   shared::FreeEntryCalcOp freeEntryCalc =
       BanbaSugar::createOpFromConfig<shared::FreeEntryCalcOp>();
 
@@ -79,24 +81,36 @@ void shared::GroupAllocatorOp::constructRegion() {
 
 void shared::FreeEntryCalcOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
 }
 
 void shared::ReadyGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
 }
 
 void shared::PortIdxGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
 }
 
 void shared::OrderMatrixGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
 }
 
 void shared::NumLoadsStoresGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
 }
 
 void shared::AllocatingGenOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
 }

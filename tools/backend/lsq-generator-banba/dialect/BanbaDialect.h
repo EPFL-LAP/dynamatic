@@ -26,8 +26,10 @@
 namespace banba {
 using banba_config::ArchConfigAttr;
 using banba_config::KernelConfigAttr;
+using llvm::ArrayRef;
 using llvm::SmallVector;
 using llvm::StringRef;
+using mlir::Operation;
 using mlir::Type;
 using mlir::Value;
 using mlir::OpTrait::TraitBase;
@@ -87,6 +89,41 @@ namespace banba {
 /// - Without the attribute "banba.output_file" on 'op',
 ///   the result is std::nullopt.
 std::optional<llvm::StringRef> getOutputFile(mlir::Operation *op);
+
+/// Stores a module comment on a unit.
+///
+/// A unit describes itself in a module comment.
+/// The module comment is printed above the module of the unit
+/// in the SystemVerilog,
+/// so that the SystemVerilog can be read without the source of Banba.
+///
+/// The module comment of a unit is defined in the tablegen of the unit,
+/// as the constant 'ModComment'.
+/// The tablegen of a unit is the equivalent of a header file:
+/// the tablegen holds what faces the outside of the unit,
+/// which is the inputs, the outputs and the module comment.
+///
+/// - 'op' is the unit.
+/// - 'lines' is the module comment, with one entry for each line.
+///   An empty line is allowed.
+/// - The module comment is stored
+///   as the attribute "banba.mod_comment" of 'op'.
+void setModComment(Operation *op, ArrayRef<StringRef> lines);
+
+/// Stores a module comment of one line on a unit.
+///
+/// - 'op' is the unit.
+/// - 'line' is the module comment.
+void setModComment(Operation *op, StringRef line);
+
+/// Returns the module comment
+/// that the attribute "banba.mod_comment" of a unit specifies,
+/// with one entry for each line.
+///
+/// - 'op' is the unit.
+/// - Without the attribute "banba.mod_comment" on 'op',
+///   the result is std::nullopt.
+std::optional<SmallVector<StringRef>> getModComment(Operation *op);
 
 } // namespace banba
 
