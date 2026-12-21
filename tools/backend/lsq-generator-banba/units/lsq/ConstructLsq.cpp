@@ -24,6 +24,9 @@ void LsqOp::constructRegion() {
   shared::DependencyCheckOp dependencyCheck =
       BanbaSugar::createOpFromConfig<shared::DependencyCheckOp>();
 
+  shared::WriteResponseOp writeResponse =
+      BanbaSugar::createOpFromConfig<shared::WriteResponseOp>();
+
   BanbaValue ldQAllocating = BanbaSugar::createNamedWire(
       groupAllocator.getLdQAllocating(), "ld_q_allocating");
 
@@ -35,6 +38,12 @@ void LsqOp::constructRegion() {
 
   BanbaValue ldQHead =
       BanbaSugar::createNamedWire(loadQueue.getLdQHead(), "ld_q_head");
+
+  BanbaValue stQHeadOneHot = BanbaSugar::createNamedWire(
+      storeQueue.getStQHeadOneHot(), "st_q_head_one_hot");
+
+  BanbaValue stQDeallocating = BanbaSugar::createNamedWire(
+      writeResponse.getStQDeallocating(), "st_q_deallocating");
 
   groupAllocator.driveClk(getClk());
   groupAllocator.driveRst(getRst());
@@ -72,6 +81,7 @@ void LsqOp::constructRegion() {
       stAddrDispatcher.getEntriesGettingPayload(), "st_q_addr_wen"));
   storeQueue.driveStQAddrIn(BanbaSugar::createNamedWire(
       stAddrDispatcher.getEntryPayload(), "st_q_addr_in"));
+  storeQueue.driveStQDeallocating(stQDeallocating);
 
   orderMatrix.driveClk(getClk());
   orderMatrix.driveRst(getRst());
@@ -79,13 +89,13 @@ void LsqOp::constructRegion() {
   orderMatrix.driveStoreIsOlderGa(BanbaSugar::createNamedWire(
       groupAllocator.getStoreIsOlderGa(), "store_is_older_ga"));
   orderMatrix.driveStQIsAllocated(stQIsAllocated);
+  orderMatrix.driveStQDeallocating(stQDeallocating);
 
   stAddrDispatcher.drivePortPayload(getStPortAddr());
   stAddrDispatcher.drivePortValid(getStPortAddrValid());
   stAddrDispatcher.driveEntryIsAllocated(stQIsAllocated);
   stAddrDispatcher.driveEntryPayloadValid(stQAddrValid);
-  stAddrDispatcher.driveQueueHeadOneHot(BanbaSugar::createNamedWire(
-      storeQueue.getStQHeadOneHot(), "st_q_head_one_hot"));
+  stAddrDispatcher.driveQueueHeadOneHot(stQHeadOneHot);
   stAddrDispatcher.driveEntryPortIdx(
       BanbaSugar::createNamedWire(storeQueue.getStQPortIdx(), "st_q_port_idx"));
 
@@ -103,6 +113,10 @@ void LsqOp::constructRegion() {
   dependencyCheck.driveStoreIsOlder(BanbaSugar::createNamedWire(
       orderMatrix.getStoreIsOlder(), "store_is_older"));
 
+  writeResponse.driveWrRespValid(getWrRespValid());
+  writeResponse.driveStQHeadOneHot(stQHeadOneHot);
+
   driveGroupInitReady(groupAllocator.getGroupInitReady());
   driveStPortAddrReady(stAddrDispatcher.getPortReady());
+  driveWrRespReady(writeResponse.getWrRespReady());
 }

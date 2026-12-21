@@ -188,5 +188,6 @@ include "../units/store-queue/StoreQueueOps.td"
 include "../units/order-matrix/OrderMatrixOps.td"
 include "../units/port-to-queue-dispatcher/PortToQueueDispatcherOps.td"
 include "../units/dependency-check/DependencyCheckOps.td"
+include "../units/write-response/WriteResponseOps.td"
 
 #endif // BANBA_TD
