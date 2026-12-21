@@ -301,7 +301,7 @@ private:
   /// Not part of `CFDFCInfo` because it is set together with the channels;
   /// `clone` copies it explicitly.
   SmallVector<Value> ftdBackedges;
-  /// "Ghost" entry node, heap-allocated like the other units.
+  /// Ghost entry node, heap-allocated like the other units.
   /// We need such a node so that algorithms that start from a single entry node
   /// (e.g., llvm::scc_iterator) can reach the whole CFDFC.
   std::unique_ptr<CFUnit> entry;
