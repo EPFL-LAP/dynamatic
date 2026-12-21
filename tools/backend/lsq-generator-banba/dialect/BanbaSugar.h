@@ -315,6 +315,17 @@ inline BanbaValue trunc(BanbaValue value, unsigned bitwidth) {
       .getResult();
 }
 
+/// `extract(value, lowBit, bitwidth)` reads `bitwidth` bits of an integer,
+/// starting at bit `lowBit`, as a CIRCT comb.extract operation.
+/// e.g. `extract(value, 4, 2)` is bits 5 and 4 of `value`
+inline BanbaValue extract(BanbaValue value, unsigned lowBit,
+                          unsigned bitwidth) {
+  return circt::comb::ExtractOp::create(BanbaSugarScope::getBuilder(),
+                                        BanbaSugarScope::getLoc(), value,
+                                        lowBit, bitwidth)
+      .getResult();
+}
+
 /// `concatToInt(parts)` joins integers into one integer,
 /// as a CIRCT comb.concat operation.
 /// `parts[0]` becomes the least significant bits of the integer.
@@ -341,6 +352,40 @@ inline BanbaValue concatToArray(ArrayRef<Value> elements) {
   return circt::hw::ArrayCreateOp::create(BanbaSugarScope::getBuilder(),
                                           BanbaSugarScope::getLoc(),
                                           highestIndexFirst)
+      .getResult();
+}
+
+/// Slices 'numElements' elements out of 'array',
+/// starting at element 'lowIndex',
+/// as a CIRCT hw.array_slice operation.
+inline BanbaValue slice(BanbaValue array, unsigned lowIndex,
+                        unsigned numElements) {
+  Value mlirArray = array;
+  auto arrayType = llvm::cast<circt::hw::ArrayType>(mlirArray.getType());
+
+  unsigned indexWidth = llvm::Log2_32_Ceil(arrayType.getNumElements());
+  BanbaValue lowIndexConstant(lowIndex, indexWidth);
+
+  Type sliceType =
+      circt::hw::ArrayType::get(arrayType.getElementType(), numElements);
+
+  return circt::hw::ArraySliceOp::create(BanbaSugarScope::getBuilder(),
+                                         BanbaSugarScope::getLoc(),
+                                         sliceType,        // type of the slice
+                                         mlirArray,        // input
+                                         lowIndexConstant) // lowIndex
+      .getResult();
+}
+
+/// Concatenates arrays into one array,
+/// as a CIRCT hw.array_concat operation.
+/// 'arrays[0]' becomes the lowest elements of the array.
+inline BanbaValue concatArrays(ArrayRef<Value> arrays) {
+  SmallVector<Value> highestFirst(arrays.rbegin(), arrays.rend());
+
+  return circt::hw::ArrayConcatOp::create(BanbaSugarScope::getBuilder(),
+                                          BanbaSugarScope::getLoc(),
+                                          highestFirst)
       .getResult();
 }
 
