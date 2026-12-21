@@ -137,17 +137,34 @@ public:
         .getResult();
   }
 
-  /// `x[index]` reads element `index` of an array, at a non-constant index,
-  /// as a CIRCT hw.array_get operation.
-  /// `x` must be an array: an integer is not supported yet.
-  /// `index` must have clog2(number of elements) bits.
+  /// `x[index]` reads one part of a value, at a non-constant index.
+  /// - On an array, `x[index]` is element `index`,
+  ///   as a CIRCT hw.array_get operation.
+  ///   `index` must have clog2(number of elements) bits.
+  /// - On an integer, `x[index]` is bit `index`,
+  ///   as a CIRCT sv.indexed_part_select operation.
+  ///   `index` must have clog2(bitwidth of `x`) bits.
+  /// - On an array with one element, or an integer with one bit,
+  ///   `index` is not read: the result is `x[0]`.
   BanbaValue operator[](BanbaValue index) const {
-    assert(llvm::isa<circt::hw::ArrayType>(value.getType()) &&
-           "only an array can be indexed with a non-constant index");
+    mlir::OpBuilder &builder = BanbaSugarScope::getBuilder();
+    mlir::Location loc = BanbaSugarScope::getLoc();
 
-    return circt::hw::ArrayGetOp::create(BanbaSugarScope::getBuilder(),
-                                         BanbaSugarScope::getLoc(), value,
-                                         index)
+    if (auto intType = llvm::dyn_cast<mlir::IntegerType>(value.getType())) {
+      if (intType.getWidth() == 1)
+        return value;
+
+      return circt::sv::IndexedPartSelectOp::create(builder, loc,
+                                                    value, // input
+                                                    index, // base
+                                                    1)     // width
+          .getResult();
+    }
+
+    if (llvm::cast<circt::hw::ArrayType>(value.getType()).getNumElements() == 1)
+      return (*this)[0];
+
+    return circt::hw::ArrayGetOp::create(builder, loc, value, index)
         .getResult();
   }
 
