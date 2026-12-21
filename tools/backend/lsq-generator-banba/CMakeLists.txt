@@ -19,6 +19,7 @@ add_mlir_library(BanbaDialect
   units/order-matrix/ConstructSharedOrderMatrix.cpp
   units/port-to-queue-dispatcher/ConstructPortToQueueDispatcher.cpp
   units/dependency-check/ConstructSharedDependencyCheck.cpp
+  units/write-response/ConstructSharedWriteResponse.cpp
   passes/LowerToHw.cpp
 
   DEPENDS
