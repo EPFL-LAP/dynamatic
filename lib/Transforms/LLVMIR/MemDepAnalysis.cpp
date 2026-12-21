@@ -1270,7 +1270,11 @@ PreservedAnalyses MemDepAnalysisPass::run(Function &llvmFunction,
   // accesses that depend on it would silently miss a dependency. The test bench
   // ("main") is not synthesized, and clang initializes its arrays with memory
   // intrinsics.
-  if (llvmFunction.getName() != "main") {
+  //
+  // NOTE: "test_bench" is exempted specifically for hls-fuzzer, whose programs
+  // put the test bench in a function of that name instead of in "main".
+  StringRef functionName = llvmFunction.getName();
+  if (functionName != "main" && functionName != "test_bench") {
     for (Instruction &inst : instructions(llvmFunction)) {
       if (isa<MemIntrinsic>(inst)) {
         llvm::errs() << "Unsupported instruction in function '"
