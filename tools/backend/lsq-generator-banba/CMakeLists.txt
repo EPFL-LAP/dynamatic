@@ -20,6 +20,9 @@ add_mlir_library(BanbaDialect
   units/port-to-queue-dispatcher/ConstructPortToQueueDispatcher.cpp
   units/dependency-check/ConstructSharedDependencyCheck.cpp
   units/write-response/ConstructSharedWriteResponse.cpp
+  units/load-issue/ConstructSharedLoadIssue.cpp
+  units/load-return/ConstructSharedLoadReturn.cpp
+  units/get-load-info/ConstructSharedGetLoadInfo.cpp
   passes/LowerToHw.cpp
 
   DEPENDS

@@ -11,34 +11,8 @@ void shared::DependencyCheckOp::constructRegion() {
 
   unsigned stQDepth = BanbaSugarScope::getArchConfig().getStQDepth();
 
-  BanbaValue ldQIsAllocated = getLdQIsAllocated();
   BanbaValue ldQHead = getLdQHead();
-  BanbaValue ldQPortIdx = getLdQPortIdx();
-  BanbaValue ldPortAddr = getLdPortAddr();
-  BanbaValue ldPortAddrValid = getLdPortAddrValid();
-
-  BanbaSugar::comment(
-      {"As we wish to issue the load entry at the head of the load queue,",
-       "we need its address.", "The address is not stored in the LSQ,",
-       "and must be taken from the load port.",
-       "We therefore need to get the load port",
-       "from the load entry at the head of the load queue."});
-
-  BanbaValue portIdxToLoad =
-      BanbaSugar::createNamedWire(ldQPortIdx[ldQHead], "port_idx_to_load");
-
-  BanbaValue ldAddr =
-      BanbaSugar::createNamedWire(ldPortAddr[portIdxToLoad], "ld_addr");
-
-  BanbaValue ldAddrValid = BanbaSugar::createNamedWire(
-      ldPortAddrValid[portIdxToLoad], "ld_addr_valid");
-
-  BanbaSugar::comment({"The entry at the head of the load queue can only issue",
-                       "when the entry is allocated",
-                       "and the address of the entry is valid."});
-
-  BanbaValue ldAllocatedAndAddrValid = BanbaSugar::createNamedWire(
-      ldQIsAllocated[ldQHead] & ldAddrValid, "ld_allocated_and_addr_valid");
+  BanbaValue ldAddr = getLdAddr();
 
   BanbaSugar::comment({"The row of the order matrix",
                        "for the entry at the head of the load queue:",
@@ -77,8 +51,11 @@ void shared::DependencyCheckOp::constructRegion() {
       stQIsAllocated & storeIsOlderThanLd & (addrSame | ~stQAddrValid),
       "ld_st_conflict");
 
-  BanbaSugar::comment("The load can issue when no store conflicts with it.");
+  BanbaSugar::comment(
+      {"A read-after-write (RAW) violation is a load that reads the memory",
+       "before an older store to the same address has written to it.",
+       "We have proven that the load causes no RAW violations",
+       "when no store conflicts with the load."});
 
-  driveLdIssueValid(ldAllocatedAndAddrValid &
-                    (ldStConflict == BanbaValue(0, stQDepth)));
+  driveProvenNoRawViols(ldStConflict == BanbaValue(0, stQDepth));
 }

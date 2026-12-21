@@ -27,6 +27,15 @@ void LsqOp::constructRegion() {
   shared::WriteResponseOp writeResponse =
       BanbaSugar::createOpFromConfig<shared::WriteResponseOp>();
 
+  shared::LoadIssueOp loadIssue =
+      BanbaSugar::createOpFromConfig<shared::LoadIssueOp>();
+
+  shared::LoadReturnOp loadReturn =
+      BanbaSugar::createOpFromConfig<shared::LoadReturnOp>();
+
+  shared::GetLoadInfoOp getLoadInfo =
+      BanbaSugar::createOpFromConfig<shared::GetLoadInfoOp>();
+
   BanbaValue ldQAllocating = BanbaSugar::createNamedWire(
       groupAllocator.getLdQAllocating(), "ld_q_allocating");
 
@@ -44,6 +53,9 @@ void LsqOp::constructRegion() {
 
   BanbaValue stQDeallocating = BanbaSugar::createNamedWire(
       writeResponse.getStQDeallocating(), "st_q_deallocating");
+
+  BanbaValue ldAddr =
+      BanbaSugar::createNamedWire(getLoadInfo.getLdAddr(), "ld_addr");
 
   groupAllocator.driveClk(getClk());
   groupAllocator.driveRst(getRst());
@@ -67,6 +79,8 @@ void LsqOp::constructRegion() {
       BanbaSugar::createNamedWire(groupAllocator.getNumLoads(), "num_loads"));
   loadQueue.driveLdQPortIdxGa(BanbaSugar::createNamedWire(
       groupAllocator.getLdQPortIdx(), "ld_q_port_idx_ga"));
+  loadQueue.driveLdIssueTransfer(BanbaSugar::createNamedWire(
+      loadIssue.getLdIssueTransfer(), "ld_issue_transfer"));
 
   storeQueue.driveClk(getClk());
   storeQueue.driveRst(getRst());
@@ -99,13 +113,8 @@ void LsqOp::constructRegion() {
   stAddrDispatcher.driveEntryPortIdx(
       BanbaSugar::createNamedWire(storeQueue.getStQPortIdx(), "st_q_port_idx"));
 
-  dependencyCheck.driveLdQIsAllocated(BanbaSugar::createNamedWire(
-      loadQueue.getLdQIsAllocated(), "ld_q_is_allocated"));
   dependencyCheck.driveLdQHead(ldQHead);
-  dependencyCheck.driveLdQPortIdx(
-      BanbaSugar::createNamedWire(loadQueue.getLdQPortIdx(), "ld_q_port_idx"));
-  dependencyCheck.driveLdPortAddr(getLdPortAddr());
-  dependencyCheck.driveLdPortAddrValid(getLdPortAddrValid());
+  dependencyCheck.driveLdAddr(ldAddr);
   dependencyCheck.driveStQIsAllocated(stQIsAllocated);
   dependencyCheck.driveStQAddrValid(stQAddrValid);
   dependencyCheck.driveStQAddr(
@@ -116,7 +125,43 @@ void LsqOp::constructRegion() {
   writeResponse.driveWrRespValid(getWrRespValid());
   writeResponse.driveStQHeadOneHot(stQHeadOneHot);
 
+  loadIssue.driveClk(getClk());
+  loadIssue.driveRst(getRst());
+  loadIssue.driveProvenNoRawViols(BanbaSugar::createNamedWire(
+      dependencyCheck.getProvenNoRawViols(), "proven_no_raw_viols"));
+  loadIssue.driveLdIsAllocated(BanbaSugar::createNamedWire(
+      getLoadInfo.getLdIsAllocated(), "ld_is_allocated"));
+  loadIssue.driveLdAddrValid(BanbaSugar::createNamedWire(
+      getLoadInfo.getLdAddrValid(), "ld_addr_valid"));
+  loadIssue.drivePortIdxToLoad(BanbaSugar::createNamedWire(
+      getLoadInfo.getPortIdxToLoad(), "port_idx_to_load"));
+  loadIssue.drivePreventDropFifoEmpty(BanbaSugar::createNamedWire(
+      loadReturn.getPreventDropFifoEmpty(), "prevent_drop_fifo_empty"));
+  loadIssue.driveRdReqReady(getRdReqReady());
+  loadIssue.driveRdRespValid(getRdRespValid());
+
+  loadReturn.driveClk(getClk());
+  loadReturn.driveRst(getRst());
+  loadReturn.driveRdRespValid(getRdRespValid());
+  loadReturn.driveRdRespId(getRdRespId());
+  loadReturn.driveRdRespData(getRdRespData());
+  loadReturn.driveLdPortDataReady(getLdPortDataReady());
+
+  getLoadInfo.driveLdQHead(ldQHead);
+  getLoadInfo.driveLdQIsAllocated(BanbaSugar::createNamedWire(
+      loadQueue.getLdQIsAllocated(), "ld_q_is_allocated"));
+  getLoadInfo.driveLdQPortIdx(
+      BanbaSugar::createNamedWire(loadQueue.getLdQPortIdx(), "ld_q_port_idx"));
+  getLoadInfo.driveLdPortAddr(getLdPortAddr());
+  getLoadInfo.driveLdPortAddrValid(getLdPortAddrValid());
+
   driveGroupInitReady(groupAllocator.getGroupInitReady());
+  driveLdPortData(loadReturn.getLdPortData());
+  driveLdPortDataValid(loadReturn.getLdPortDataValid());
   driveStPortAddrReady(stAddrDispatcher.getPortReady());
+  driveRdReqValid(loadIssue.getRdReqValid());
+  driveRdReqId(loadIssue.getRdReqId());
+  driveRdReqAddr(ldAddr);
+  driveRdRespReady(BanbaValue(1, 1));
   driveWrRespReady(writeResponse.getWrRespReady());
 }
