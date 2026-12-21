@@ -364,38 +364,28 @@ LogicalResult CyclicLeftShiftOp::verify() {
 /// - An array is cut with CIRCT hw.array_slice operations
 ///   and joined with a CIRCT hw.array_concat operation.
 static BanbaValue rotateLeftByConstant(BanbaValue value, unsigned distance) {
-  OpBuilder &builder = BanbaSugarScope::getBuilder();
-  Location loc = BanbaSugarScope::getLoc();
-
   Value mlirValue = value;
   unsigned numPositions = getNumPositions(mlirValue.getType());
   unsigned numLower = numPositions - distance;
 
-  if (auto arrayType = dyn_cast<circt::hw::ArrayType>(mlirValue.getType())) {
-    Type elementType = arrayType.getElementType();
-    unsigned indexWidth = llvm::Log2_32_Ceil(numPositions);
+  if (isa<circt::hw::ArrayType>(mlirValue.getType())) {
+    BanbaValue lower = BanbaSugar::slice(value,     // array
+                                         0,         // lowIndex
+                                         numLower); // numElements
 
-    BanbaValue lowerStart(0, indexWidth);
-    BanbaValue upperStart(numLower, indexWidth);
+    BanbaValue upper = BanbaSugar::slice(value,     // array
+                                         numLower,  // lowIndex
+                                         distance); // numElements
 
-    Value lower = circt::hw::ArraySliceOp::create(
-        builder, loc, circt::hw::ArrayType::get(elementType, numLower),
-        mlirValue, lowerStart);
-    Value upper = circt::hw::ArraySliceOp::create(
-        builder, loc, circt::hw::ArrayType::get(elementType, distance),
-        mlirValue, upperStart);
-
-    return circt::hw::ArrayConcatOp::create(builder, loc,
-                                            ArrayRef<Value>{lower, upper})
-        .getResult();
+    return BanbaSugar::concatArrays(ArrayRef<Value>{upper, lower});
   } else {
-    Value lower =
-        circt::comb::ExtractOp::create(builder, loc, mlirValue, 0, numLower);
-    Value upper = circt::comb::ExtractOp::create(builder, loc, mlirValue,
-                                                 numLower, distance);
+    BanbaValue lower = BanbaSugar::trunc(value, numLower);
 
-    return circt::comb::ConcatOp::create(builder, loc, lower, upper)
-        .getResult();
+    BanbaValue upper = BanbaSugar::extract(value,     // value
+                                           numLower,  // lowBit
+                                           distance); // bitwidth
+
+    return BanbaSugar::concatToInt(ArrayRef<Value>{upper, lower});
   }
 }
 
@@ -460,11 +450,9 @@ void CyclicPriorityMaskingOp::constructRegion() {
   BanbaSugar::comment("OR the top half and the bottom half");
   BanbaValue low = BanbaSugar::trunc(maskedDoubled, bitwidth);
 
-  BanbaValue high =
-      circt::comb::ExtractOp::create(BanbaSugarScope::getBuilder(),
-                                     BanbaSugarScope::getLoc(), maskedDoubled,
-                                     bitwidth, bitwidth)
-          .getResult();
+  BanbaValue high = BanbaSugar::extract(maskedDoubled, // value
+                                        bitwidth,      // lowBit
+                                        bitwidth);     // bitwidth
 
   driveMasked(low | high);
 }
