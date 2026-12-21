@@ -79,6 +79,14 @@ You can now launch the Dynamatic front-end from Dynamatic's top level directory 
 ```sh
 ./bin/dynamatic
 ```
+
+**5. Generate the Vivado Floating-Point IP Cores (Only for Vivado's Floating-Point Units)**  
+Dynamatic uses FloPoCo's floating-point units by default, which need no setup. Vivado's floating-point units are proprietary, so Dynamatic does not ship them: the build does **not** generate them. If you intend to use them (`set-fp-units-generator vivado`), you **must** run the following script once, with the path of your Vivado installation, after building Dynamatic. The commands of Modelsim/Questa must be in your PATH:
+```sh
+tools/backend/vivado-ip/generate-ip-cores.sh /path/to/vivado/Vivado/2024.2
+```
+See the [Advanced Build](../UserGuide/AdvancedBuild.md#7-vivado-floating-point-ip-cores) page for details.
+
 With Dynamatic correctly installed, you can browse the [using dynamatic](../GettingStarted/Tutorials/Introduction/Introduction.md) tutorial to learn how to use the basic commands and features in Dynamatic to convert your C code into RTL.  
 You can also explore the [Advanced build](../UserGuide/AdvancedBuild.md) options.
 
