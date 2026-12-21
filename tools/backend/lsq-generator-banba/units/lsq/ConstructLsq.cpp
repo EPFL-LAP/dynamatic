@@ -21,19 +21,27 @@ void LsqOp::constructRegion() {
   shared::StAddrDispatcherOp stAddrDispatcher =
       BanbaSugar::createOpFromConfig<shared::StAddrDispatcherOp>();
 
+  shared::DependencyCheckOp dependencyCheck =
+      BanbaSugar::createOpFromConfig<shared::DependencyCheckOp>();
+
   BanbaValue ldQAllocating = BanbaSugar::createNamedWire(
       groupAllocator.getLdQAllocating(), "ld_q_allocating");
 
   BanbaValue stQIsAllocated = BanbaSugar::createNamedWire(
       storeQueue.getStQIsAllocated(), "st_q_is_allocated");
 
+  BanbaValue stQAddrValid = BanbaSugar::createNamedWire(
+      storeQueue.getStQAddrValid(), "st_q_addr_valid");
+
+  BanbaValue ldQHead =
+      BanbaSugar::createNamedWire(loadQueue.getLdQHead(), "ld_q_head");
+
   groupAllocator.driveClk(getClk());
   groupAllocator.driveRst(getRst());
   groupAllocator.driveGroupInitValid(getGroupInitValid());
   groupAllocator.driveLdQTail(
       BanbaSugar::createNamedWire(loadQueue.getLdQTail(), "ld_q_tail"));
-  groupAllocator.driveLdQHead(
-      BanbaSugar::createNamedWire(loadQueue.getLdQHead(), "ld_q_head"));
+  groupAllocator.driveLdQHead(ldQHead);
   groupAllocator.driveLdQEmpty(
       BanbaSugar::createNamedWire(loadQueue.getLdQEmpty(), "ld_q_empty"));
   groupAllocator.driveStQTail(
@@ -75,12 +83,25 @@ void LsqOp::constructRegion() {
   stAddrDispatcher.drivePortPayload(getStPortAddr());
   stAddrDispatcher.drivePortValid(getStPortAddrValid());
   stAddrDispatcher.driveEntryIsAllocated(stQIsAllocated);
-  stAddrDispatcher.driveEntryPayloadValid(BanbaSugar::createNamedWire(
-      storeQueue.getStQAddrValid(), "st_q_addr_valid"));
+  stAddrDispatcher.driveEntryPayloadValid(stQAddrValid);
   stAddrDispatcher.driveQueueHeadOneHot(BanbaSugar::createNamedWire(
       storeQueue.getStQHeadOneHot(), "st_q_head_one_hot"));
   stAddrDispatcher.driveEntryPortIdx(
       BanbaSugar::createNamedWire(storeQueue.getStQPortIdx(), "st_q_port_idx"));
+
+  dependencyCheck.driveLdQIsAllocated(BanbaSugar::createNamedWire(
+      loadQueue.getLdQIsAllocated(), "ld_q_is_allocated"));
+  dependencyCheck.driveLdQHead(ldQHead);
+  dependencyCheck.driveLdQPortIdx(
+      BanbaSugar::createNamedWire(loadQueue.getLdQPortIdx(), "ld_q_port_idx"));
+  dependencyCheck.driveLdPortAddr(getLdPortAddr());
+  dependencyCheck.driveLdPortAddrValid(getLdPortAddrValid());
+  dependencyCheck.driveStQIsAllocated(stQIsAllocated);
+  dependencyCheck.driveStQAddrValid(stQAddrValid);
+  dependencyCheck.driveStQAddr(
+      BanbaSugar::createNamedWire(storeQueue.getStQAddr(), "st_q_addr"));
+  dependencyCheck.driveStoreIsOlder(BanbaSugar::createNamedWire(
+      orderMatrix.getStoreIsOlder(), "store_is_older"));
 
   driveGroupInitReady(groupAllocator.getGroupInitReady());
   driveStPortAddrReady(stAddrDispatcher.getPortReady());
