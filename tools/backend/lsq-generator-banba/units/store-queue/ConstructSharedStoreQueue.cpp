@@ -19,7 +19,7 @@ void shared::StoreQueueOp::constructRegion() {
 
   BanbaValue allocating = getStQAllocating();
   BanbaValue deallocating = getStQDeallocating();
-  BanbaValue issueEn = getStQIssueEn();
+  BanbaValue stIssueTransfer = getStIssueTransfer();
   BanbaValue wrRespValid = getWrRespValid();
   BanbaValue addrWen = getStQAddrWen();
   BanbaValue addrIn = getStQAddrIn();
@@ -108,9 +108,33 @@ void shared::StoreQueueOp::constructRegion() {
   BanbaValue issuePlusOne =
       BanbaSugar::createNamedWire(issueWrapAdd.getSum(), "st_q_issue_plus_one");
 
-  issueReg.driveNext(BanbaSugar::select(issueEn, issuePlusOne, issue));
+  issueReg.driveNext(BanbaSugar::select(stIssueTransfer, issuePlusOne, issue));
 
   BanbaSugar::comment("---- Finished updating st_q_issue ----");
+
+  BanbaSugar::comment("---- Updating no_store_to_issue ----");
+
+  BanbaReg noStoreToIssueReg =
+      BanbaSugar::createReg(getClk(),             // clk
+                            getRst(),             // rst
+                            BanbaValue(1, 1),     // resetValue
+                            "no_store_to_issue"); // name
+
+  BanbaValue noStoreToIssue = noStoreToIssueReg.getValue();
+
+  BanbaValue newStoreAllocating = BanbaSugar::createNamedWire(
+      BanbaSugar::createOp<OrReduceOp>(getNumStores()).getReduced(),
+      "new_store_allocating");
+
+  BanbaSugar::comment({"The last store that waits to be issued is issued",
+                       "when st_q_issue advances to st_q_tail."});
+  BanbaValue lastStoreIssued = BanbaSugar::createNamedWire(
+      stIssueTransfer & (issuePlusOne == tail), "last_store_issued");
+
+  noStoreToIssueReg.driveNext((noStoreToIssue | lastStoreIssued) &
+                              ~newStoreAllocating);
+
+  BanbaSugar::comment("---- Finished updating no_store_to_issue ----");
 
   BanbaSugar::comment("---- Updating st_q_addr_valid ----");
 
@@ -196,6 +220,7 @@ void shared::StoreQueueOp::constructRegion() {
   driveStQHead(head);
   driveStQHeadOneHot(headOneHot);
   driveStQIssue(issue);
+  driveNoStoreToIssue(noStoreToIssue);
   driveStQEmpty(~orReduce.getReduced());
   driveStQAddrValid(addrValid);
   driveStQAddr(BanbaSugar::concatToArray(addrValues));

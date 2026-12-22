@@ -65,9 +65,30 @@ void shared::LoadIssueOp::constructRegion() {
 
   BanbaSugar::comment("---- Finished updating ld_outstanding ----");
 
+  BanbaSugar::comment("---- Updating outstanding_ld_addr ----");
+
+  unsigned addrWidth = BanbaSugarScope::getKernelConfig().getAddrWidth();
+
+  BanbaReg outstandingLdAddrReg =
+      BanbaSugar::createReg(getClk(),                 // clk
+                            getRst(),                 // rst
+                            BanbaValue(0, addrWidth), // resetValue
+                            "outstanding_ld_addr");   // name
+
+  BanbaValue outstandingLdAddr = outstandingLdAddrReg.getValue();
+
+  BanbaSugar::comment({"outstanding_ld_addr takes the address of a load",
+                       "when the load is issued."});
+  outstandingLdAddrReg.driveNext(
+      BanbaSugar::select(ldIssueTransfer, getLdAddr(), outstandingLdAddr));
+
+  BanbaSugar::comment("---- Finished updating outstanding_ld_addr ----");
+
   BanbaSugar::comment("---- Assigning outputs ----");
 
   driveRdReqValid(rdReqValid);
   driveRdReqId(getPortIdxToLoad());
   driveLdIssueTransfer(ldIssueTransfer);
+  driveLdOutstanding(ldOutstanding);
+  driveOutstandingLdAddr(outstandingLdAddr);
 }

@@ -193,5 +193,9 @@ include "../units/load-issue/LoadIssueOps.td"
 include "../units/load-return/LoadReturnOps.td"
 include "../units/get-load-info/GetLoadInfoOps.td"
 include "../units/load-addr-ready/LoadAddrReadyOps.td"
+include "../units/get-store-info/GetStoreInfoOps.td"
+include "../units/older-load-check/OlderLoadCheckOps.td"
+include "../units/store-issue/StoreIssueOps.td"
+include "../units/store-data-ready/StoreDataReadyOps.td"
 
 #endif // BANBA_TD

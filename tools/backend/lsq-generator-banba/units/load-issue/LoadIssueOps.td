@@ -11,6 +11,7 @@ def BanbaShared_LoadIssueOp
       I1:$proven_no_raw_viols,
       I1:$ld_is_allocated,
       I1:$ld_addr_valid,
+      Int:$ld_addr,
       Int:$port_idx_to_load,
       I1:$prevent_drop_fifo_empty,
       I1:$rd_req_ready,
@@ -18,7 +19,9 @@ def BanbaShared_LoadIssueOp
   let results = (outs
       I1:$ld_issue_transfer,
       I1:$rd_req_valid,
-      Int:$rd_req_id);
+      Int:$rd_req_id,
+      I1:$ld_outstanding,
+      Int:$outstanding_ld_addr);
 
   let extraClassDeclaration = [{
     static constexpr StringRef ModComment[] = {
@@ -38,11 +41,13 @@ def BanbaShared_LoadIssueOp
                             KernelConfigAttr kernelConfig) {
       Types t(kernelConfig.getContext());
       unsigned ldPortIdxWidth = kernelConfig.getLdPortIdxWidth();
+      unsigned addrWidth = kernelConfig.getAddrWidth();
       return {t.Clock(),               // clk
               t.Int(1),                // rst
               t.Int(1),                // proven_no_raw_viols
               t.Int(1),                // ld_is_allocated
               t.Int(1),                // ld_addr_valid
+              t.Int(addrWidth),        // ld_addr
               t.Int(ldPortIdxWidth),   // port_idx_to_load
               t.Int(1),                // prevent_drop_fifo_empty
               t.Int(1),                // rd_req_ready
@@ -54,9 +59,12 @@ def BanbaShared_LoadIssueOp
                            KernelConfigAttr kernelConfig) {
       Types t(kernelConfig.getContext());
       unsigned ldPortIdxWidth = kernelConfig.getLdPortIdxWidth();
+      unsigned addrWidth = kernelConfig.getAddrWidth();
       return {t.Int(1),                // ld_issue_transfer
               t.Int(1),                // rd_req_valid
-              t.Int(ldPortIdxWidth)};  // rd_req_id
+              t.Int(ldPortIdxWidth),   // rd_req_id
+              t.Int(1),                // ld_outstanding
+              t.Int(addrWidth)};       // outstanding_ld_addr
     }
   }];
 }

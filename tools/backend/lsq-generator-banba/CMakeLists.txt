@@ -24,6 +24,10 @@ add_mlir_library(BanbaDialect
   units/load-return/ConstructSharedLoadReturn.cpp
   units/get-load-info/ConstructSharedGetLoadInfo.cpp
   units/load-addr-ready/ConstructSharedLoadAddrReady.cpp
+  units/get-store-info/ConstructSharedGetStoreInfo.cpp
+  units/older-load-check/ConstructSharedOlderLoadCheck.cpp
+  units/store-issue/ConstructSharedStoreIssue.cpp
+  units/store-data-ready/ConstructSharedStoreDataReady.cpp
   passes/LowerToHw.cpp
 
   DEPENDS
