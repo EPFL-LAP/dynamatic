@@ -59,18 +59,36 @@ def Banba_WrapAddConstOp
   let hasVerifier = 1;
 }
 
-def Banba_OrReduceOp : CallerParamUnit<"or_reduce", [SameOperandsAndResultType]> {
+def Banba_OrReduceOp : CallerParamUnit<"or_reduce"> {
   let arguments = (ins
       Variadic<AnyTypeOf<[Int, ArrayInt]>>:$inputs);
   let results = (outs
       AnyTypeOf<[Int, ArrayInt]>:$reduced);
 
+  // The type of 'reduced' is worked out from 'inputs':
+  // - With one integer, 'reduced' is 1 bit.
+  // - With a list of inputs, 'reduced' has the type of one input.
+  let builders = [
+    OpBuilder<(ins "Value":$input), [{
+      build($_builder, $_state, $_builder.getI1Type(), input);
+    }]>,
+    OpBuilder<(ins "ValueRange":$inputs), [{
+      build($_builder, $_state, inputs.front().getType(), inputs);
+    }]>
+  ];
+
   let extraClassDeclaration = [{
     static constexpr StringRef ModComment[] = {
         "OrReduce:",
-        "the OR of a list of values, as a balanced binary tree.",
-        "With arrays, the OR is of each element with the same index."};
+        "an OR as a balanced binary tree.",
+        "- With one integer, the OR is of the bits of the integer.",
+        "- With a list of values, the OR is of the values with each other.",
+        "  With arrays, the OR is of each element with the same index."};
   }];
+
+  // The verifier checks that a single input is an integer,
+  // and that the inputs of a list have one type.
+  let hasVerifier = 1;
 }
 
 def SelectedHasElementTypeOfInputs : TypesMatchWith<

@@ -181,34 +181,46 @@ void WrapAddConstOp::constructRegion() {
   }
 }
 
-void OrReduceOp::constructRegion() {
-  BanbaSugarScope scope(getOperation());
+LogicalResult OrReduceOp::verify() {
+  if (getInputs().empty())
+    return emitOpError() << "must have at least one input";
 
-  setModComment(getOperation(), ModComment);
+  Type firstType = getInputs().front().getType();
 
-  assert(!getInputs().empty() && "cannot reduce an empty list");
-
-  // With one input, there is nothing to OR.
   if (getInputs().size() == 1) {
-    driveReduced(getInputs().front());
-    return;
+    // With one input, the OR is of the bits of the input.
+    if (!isa<IntegerType>(firstType))
+      return emitOpError() << "a single input must be an integer";
+
+    if (getReduced().getType() != IntegerType::get(getContext(), 1))
+      return emitOpError() << "with a single input, reduced must be 1 bit";
+  } else {
+    // With a list of inputs, the OR is of the inputs with each other.
+    for (Value input : getInputs())
+      if (input.getType() != firstType)
+        return emitOpError() << "the inputs of a list must have one type";
+
+    if (getReduced().getType() != firstType)
+      return emitOpError() << "reduced must have the type of the inputs";
   }
 
-  // We OR integers: an array is cast to an integer here,
-  // and the result is cast back to the type of the array at the end.
-  SmallVector<Value> inputs;
-  for (Value input : getInputs())
-    inputs.push_back(BanbaSugar::castToInt(input));
+  return success();
+}
 
-  // Each round ORs pairs of 'inputs' into 'outputs',
-  // and 'outputs' is the 'inputs' of the next round.
-  // - The first round has as many outputs as the largest power of two
-  //   that is smaller than the number of inputs.
-  //   e.g. 14 inputs become 8 outputs
-  // - Each later round has half as many outputs.
+/// Creates the OR of 'values' with each other, as a balanced binary tree.
+/// - Each round ORs pairs of 'inputs' into 'outputs',
+///   and 'outputs' is the 'inputs' of the next round.
+/// - The first round has as many outputs as the largest power of two
+///   that is smaller than the number of inputs.
+///   e.g. 14 inputs become 8 outputs
+/// - Each later round has half as many outputs.
+/// - The rounds end when one value is left.
+///   With one value in 'values', there is no round.
+static BanbaValue createOrTree(ArrayRef<Value> values) {
+  SmallVector<Value> inputs(values.begin(), values.end());
   unsigned numOutputs = llvm::bit_floor(inputs.size() - 1);
 
-  while (true) {
+  while (inputs.size() > 1) {
     SmallVector<Value> outputs(numOutputs);
 
     // A round with fewer inputs than twice its outputs
@@ -222,13 +234,40 @@ void OrReduceOp::constructRegion() {
     for (unsigned i = numOrs; i < numOutputs; ++i)
       outputs[i] = inputs[i];
 
-    if (numOutputs == 1) {
-      driveReduced(BanbaSugar::castTo(outputs.front(), getReduced().getType()));
-      return;
-    }
-
     inputs = outputs;
     numOutputs /= 2;
+  }
+
+  return inputs.front();
+}
+
+void OrReduceOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
+
+  if (getInputs().size() == 1) {
+    // The operation has one input, which is an integer.
+    // We OR the bits of the integer with each other.
+    Value input = getInputs().front();
+    unsigned bitwidth = input.getType().getIntOrFloatBitWidth();
+
+    SmallVector<Value> bits;
+    for (unsigned i = 0; i < bitwidth; ++i)
+      bits.push_back(BanbaValue(input)[i]);
+
+    driveReduced(createOrTree(bits));
+  } else {
+    // The operation has a list of inputs.
+    // We OR the inputs with each other.
+    // The tree ORs integers: an input that is an array is cast to an integer,
+    // and the result is cast back to the type of an input.
+    SmallVector<Value> integers;
+    for (Value input : getInputs())
+      integers.push_back(BanbaSugar::castToInt(input));
+
+    driveReduced(
+        BanbaSugar::castTo(createOrTree(integers), getReduced().getType()));
   }
 }
 

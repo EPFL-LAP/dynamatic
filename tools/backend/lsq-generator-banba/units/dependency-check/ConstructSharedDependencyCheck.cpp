@@ -57,5 +57,7 @@ void shared::DependencyCheckOp::constructRegion() {
        "We have proven that the load causes no RAW violations",
        "when no store conflicts with the load."});
 
-  driveProvenNoRawViols(ldStConflict == BanbaValue(0, stQDepth));
+  OrReduceOp orReduce = BanbaSugar::createOp<OrReduceOp>(ldStConflict);
+
+  driveProvenNoRawViols(~orReduce.getReduced());
 }

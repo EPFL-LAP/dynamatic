@@ -189,14 +189,14 @@ void shared::StoreQueueOp::constructRegion() {
                                           head)       // index
           .getOneHot();
 
-  BanbaValue empty = isAllocated == BanbaValue(0, stQDepth);
+  OrReduceOp orReduce = BanbaSugar::createOp<OrReduceOp>(isAllocated);
 
   driveStQIsAllocated(isAllocated);
   driveStQTail(tail);
   driveStQHead(head);
   driveStQHeadOneHot(headOneHot);
   driveStQIssue(issue);
-  driveStQEmpty(empty);
+  driveStQEmpty(~orReduce.getReduced());
   driveStQAddrValid(addrValid);
   driveStQAddr(BanbaSugar::concatToArray(addrValues));
 }
