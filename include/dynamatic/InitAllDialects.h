@@ -14,6 +14,7 @@
 #ifndef DYNAMATIC_INITALLDIALECTS_H
 #define DYNAMATIC_INITALLDIALECTS_H
 
+#include "BanbaConfig.h"
 #include "dynamatic/Dialect/HW/HWDialect.h"
 #include "dynamatic/Dialect/Handshake/HandshakeDialect.h"
 #include "dynamatic/Dialect/Synth/SynthDialect.h"
@@ -34,7 +35,7 @@ inline void registerAllDialects(mlir::DialectRegistry &registry) {
                   mlir::func::FuncDialect, mlir::arith::ArithDialect,
                   mlir::cf::ControlFlowDialect, mlir::scf::SCFDialect,
                   handshake::HandshakeDialect, hw::HWDialect,
-                  synth::SynthDialect>();
+                  synth::SynthDialect, banba_config::BanbaConfigDialect>();
 }
 
 } // namespace dynamatic

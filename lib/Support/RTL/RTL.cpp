@@ -322,6 +322,7 @@ LogicalResult RTLMatch::registerBitwidthParameter(hw::HWModuleExternOp &modOp,
       handshakeOp == "handshake.divsi" ||
       handshakeOp == "handshake.absf" ||
       handshakeOp == "handshake.absi" ||
+      handshakeOp == "handshake.bitreverse" ||
       handshakeOp == "handshake.divui" ||
       handshakeOp == "handshake.shrui" ||
       handshakeOp == "handshake.remsi" ||
@@ -484,6 +485,7 @@ RTLMatch::registerExtraSignalParameters(hw::HWModuleExternOp &modOp,
       handshakeOp == "handshake.divsi" ||
       handshakeOp == "handshake.absf" ||
       handshakeOp == "handshake.absi" ||
+      handshakeOp == "handshake.bitreverse" ||
       handshakeOp == "handshake.divui" ||
       handshakeOp == "handshake.extf" ||
       handshakeOp == "handshake.maximumf" ||

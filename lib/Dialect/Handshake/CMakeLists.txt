@@ -16,6 +16,7 @@ add_dynamatic_dialect_library(DynamaticHandshake
   MLIRFuncDialect
   MLIRIR
   MLIRArithDialect
+  BanbaConfig
   
   DEPENDS
   MLIRHandshakeInterfacesIncGen

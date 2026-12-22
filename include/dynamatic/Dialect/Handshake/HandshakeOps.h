@@ -18,6 +18,7 @@
 #ifndef DYNAMATIC_DIALECT_HANDSHAKE_HANDSHAKE_OPS_H
 #define DYNAMATIC_DIALECT_HANDSHAKE_HANDSHAKE_OPS_H
 
+#include "BanbaConfig.h"
 #include "dynamatic/Dialect/Handshake/HandshakeAttributes.h"
 #include "dynamatic/Dialect/Handshake/HandshakeInterfaces.h"
 #include "dynamatic/Support/LLVM.h"
