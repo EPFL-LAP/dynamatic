@@ -61,6 +61,7 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       unsigned addrWidth = kernelConfig.getAddrWidth();
       unsigned dataWidth = kernelConfig.getDataWidth();
       unsigned ldPointerWidth = archConfig.getLdPointerWidth();
+      unsigned ldPortIdxWidth = kernelConfig.getLdPortIdxWidth();
       return {t.Clock(),                       // clk
               t.Int(1),                        // rst
               t.Int(numGroups),                // group_init_valid
@@ -73,7 +74,7 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
               t.Int(numStPorts),               // st_port_data_valid
               t.Int(1),                        // rd_req_ready
               t.Int(1),                        // rd_resp_valid
-              t.Int(ldPointerWidth),           // rd_resp_id
+              t.Int(ldPortIdxWidth),           // rd_resp_id
               t.Int(dataWidth),                // rd_resp_data
               t.Int(1),                        // wr_req_ready
               t.Int(1),                        // wr_resp_valid
@@ -90,6 +91,7 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       unsigned addrWidth = kernelConfig.getAddrWidth();
       unsigned dataWidth = kernelConfig.getDataWidth();
       unsigned ldPointerWidth = archConfig.getLdPointerWidth();
+      unsigned ldPortIdxWidth = kernelConfig.getLdPortIdxWidth();
       return {t.Int(numGroups),                // group_init_ready
               t.Int(numLdPorts),               // ld_port_addr_ready
               t.Array(numLdPorts, dataWidth),  // ld_port_data
@@ -97,7 +99,7 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
               t.Int(numStPorts),               // st_port_addr_ready
               t.Int(numStPorts),               // st_port_data_ready
               t.Int(1),                        // rd_req_valid
-              t.Int(ldPointerWidth),           // rd_req_id
+              t.Int(ldPortIdxWidth),           // rd_req_id
               t.Int(addrWidth),                // rd_req_addr
               t.Int(1),                        // rd_resp_ready
               t.Int(1),                        // wr_req_valid

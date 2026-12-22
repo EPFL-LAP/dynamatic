@@ -507,6 +507,7 @@ void FifoBreakROp::constructRegion() {
     driveOuts(BanbaSugar::select(occupied, data, ins));
     driveOutsValid(insValid | occupied);
     driveInsReady(~occupied);
+    driveEmpty(~occupied);
   } else {
     unsigned depth = getDepth();
     unsigned pointerWidth = llvm::Log2_32_Ceil(depth);
@@ -640,5 +641,6 @@ void FifoBreakROp::constructRegion() {
     driveOuts(BanbaSugar::select(empty, ins, valueAtHead));
     driveOutsValid(insValid | ~empty);
     driveInsReady(~full);
+    driveEmpty(empty);
   }
 }

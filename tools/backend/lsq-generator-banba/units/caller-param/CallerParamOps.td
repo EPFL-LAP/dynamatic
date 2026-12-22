@@ -167,7 +167,8 @@ def Banba_FifoBreakROp
   let results = (outs
       Int:$outs,
       I1:$outs_valid,
-      I1:$ins_ready);
+      I1:$ins_ready,
+      I1:$empty);
 
   let extraClassDeclaration = [{
     static constexpr StringRef ModComment[] = {
@@ -176,7 +177,8 @@ def Banba_FifoBreakROp
         "and does not break the paths of data and valid.",
         "ins_ready is 1 when the FIFO is not full.",
         "When the FIFO is empty, ins goes directly to outs,",
-        "and ins is stored only if outs_ready is 0."};
+        "and ins is stored only if outs_ready is 0.",
+        "empty is 1 when no token is stored in the FIFO."};
   }];
 
   // The verifier checks 'depth'.

@@ -17,23 +17,8 @@ void shared::LoadQueueOp::constructRegion() {
   unsigned ldPortIdxWidth = kernelConfig.getLdPortIdxWidth();
 
   BanbaValue allocating = getLdQAllocating();
-  BanbaValue deallocating = getLdQDeallocating();
-  BanbaValue issueEn = getLdQIssueEn();
+  BanbaValue ldIssueTransfer = getLdIssueTransfer();
   BanbaValue portIdxGa = getLdQPortIdxGa();
-
-  BanbaSugar::comment("---- Updating ld_q_is_allocated ----");
-
-  BanbaReg isAllocatedReg =
-      BanbaSugar::createReg(getClk(),                // clk
-                            getRst(),                // rst
-                            BanbaValue(0, ldQDepth), // resetValue
-                            "ld_q_is_allocated");    // name
-
-  BanbaValue isAllocated = isAllocatedReg.getValue();
-
-  isAllocatedReg.driveNext(allocating | (isAllocated & ~deallocating));
-
-  BanbaSugar::comment("---- Finished updating ld_q_is_allocated ----");
 
   BanbaSugar::comment("---- Updating ld_q_tail ----");
 
@@ -82,9 +67,38 @@ void shared::LoadQueueOp::constructRegion() {
   BanbaValue headPlusOne =
       BanbaSugar::createNamedWire(headWrapAdd.getSum(), "ld_q_head_plus_one");
 
-  headReg.driveNext(BanbaSugar::select(issueEn, headPlusOne, head));
+  headReg.driveNext(BanbaSugar::select(ldIssueTransfer, headPlusOne, head));
+
+  Type oneHotType = BanbaSugarScope::getBuilder().getIntegerType(ldQDepth);
+
+  BanbaValue headOneHot = BanbaSugar::createNamedWire(
+      BanbaSugar::createOp<IntToOneHotOp>(oneHotType, // type of one_hot
+                                          head)       // index
+          .getOneHot(),
+      "ld_q_head_one_hot");
 
   BanbaSugar::comment("---- Finished updating ld_q_head ----");
+
+  BanbaSugar::comment("---- Updating ld_q_is_allocated ----");
+
+  BanbaReg isAllocatedReg =
+      BanbaSugar::createReg(getClk(),                // clk
+                            getRst(),                // rst
+                            BanbaValue(0, ldQDepth), // resetValue
+                            "ld_q_is_allocated");    // name
+
+  BanbaValue isAllocated = isAllocatedReg.getValue();
+
+  BanbaSugar::comment("The load at the head is deallocated when it issues.");
+  BanbaValue deallocating = BanbaSugar::createNamedWire(
+      BanbaSugar::select(ldIssueTransfer,          // sel
+                         headOneHot,               // trueValue
+                         BanbaValue(0, ldQDepth)), // falseValue
+      "ld_q_deallocating");
+
+  isAllocatedReg.driveNext(allocating | (isAllocated & ~deallocating));
+
+  BanbaSugar::comment("---- Finished updating ld_q_is_allocated ----");
 
   if (kernelConfig.getNumLdPorts() > 1) {
     BanbaSugar::comment("---- Updating ld_q_port_idx ----");
@@ -119,18 +133,10 @@ void shared::LoadQueueOp::constructRegion() {
 
   BanbaSugar::comment("---- Computing outputs ----");
 
-  Type oneHotType = BanbaSugarScope::getBuilder().getIntegerType(ldQDepth);
-
-  BanbaValue headOneHot =
-      BanbaSugar::createOp<IntToOneHotOp>(oneHotType, // type of one_hot
-                                          head)       // index
-          .getOneHot();
-
   BanbaValue empty = isAllocated == BanbaValue(0, ldQDepth);
 
   driveLdQIsAllocated(isAllocated);
   driveLdQHead(head);
-  driveLdQHeadOneHot(headOneHot);
   driveLdQTail(tail);
   driveLdQEmpty(empty);
 }
