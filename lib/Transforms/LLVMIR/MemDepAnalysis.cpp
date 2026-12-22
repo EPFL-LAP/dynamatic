@@ -335,6 +335,16 @@ std::optional<int64_t> getDistance(Dependence *d) {
 
 using InstPairType = std::pair<Instruction *, Instruction *>;
 
+// Terminology: a memory dependence is between srcAccess -> dstAccess 
+// A memory dependence means that a memory violation can occur between 
+// srcAccess and dstAccess. 
+//
+// The dependence "can be violated" if the following holds for a specific access:
+// 1. either dstAccess or srcAccess is a write
+// 2. both dstAccess and srcAccess write/read to the same address
+// 3. dstAccess is before srcAccess in program order
+// 4. srcAccess happens before dstAccess in program order
+
 namespace {
 
 /// \brief: Which of the three things an analysis can have established about
@@ -541,6 +551,9 @@ private:
 /// - dstAccess can execute after srcAccess in program order. Otherwise
 ///   dstAccess is meant to go first, and there is no order to violate.
 ///
+/// Whether the two can actually be reordered at runtime is not checked here: we
+/// conservatively assume that they can.
+///
 /// Two accesses that share no loop, as in
 ///
 ///   A[j] = ...;
@@ -638,6 +651,17 @@ class ScopAnalysisInfo {
     return instToCurrentMap.count(inst) > 0;
   }
 
+  /// \brief: Returns the indices that `inst` accesses, as a map from an
+  /// iteration of the surrounding loops to the set of indices accessed.
+  ///
+  /// - `depthToKeep`: how many loops of the Scop, counted from the outermost
+  ///   one, the map distinguishes iterations of. The indices accessed over all
+  ///   iterations of the remaining, deeper loops are merged. With 0, the result
+  ///   is the set of all indices that `inst` ever accesses in the Scop.
+  /// - `getFuture`: if false, an iteration is mapped to the indices accessed in
+  ///   that iteration itself. If true, it is mapped to the indices accessed in
+  ///   all strictly later iterations of the kept loops (excluding the iteration
+  ///   itself). Has no effect if `depthToKeep` is 0.
   isl::map getMap(Instruction *inst, unsigned int depthToKeep, bool getFuture) {
 
     const auto currentMap = instToCurrentMap[inst];
@@ -884,14 +908,15 @@ public:
       //    whose same-iteration order merely happens to be favourable would be
       //    judged on later iterations alone, which is not enough when the Scop
       //    sits inside a loop it does not contain (lu's pivot swap).
+
+      // Default case (at least one of the two requirements does not hold): we
+      // conservatively take the sets of ALL indices that srcAccess and
+      // dstAccess ever access.
       if (canBeViolatedInSameIteration(srcAccess, dstAccess, aliasAnalysis,
                                        *loopInfo) ||
           !isOrderedByDataflow(srcAccess, dstAccess)) {
-        // We cannot put any restrictions on the indices being processed by
-        // the instructions, so we intersect the sets of all possible indices
-        // ever accessed.
-        srcMap = getMap(srcAccess, 0, false);
-        dstMap = getMap(dstAccess, 0, false);
+        srcMap = getMap(srcAccess, /*depthToKeep=*/0, /*getFuture=*/false);
+        dstMap = getMap(dstAccess, /*depthToKeep=*/0, /*getFuture=*/false);
       } else {
         int commonDepth = getInnerMostCommonLoopDepth(srcAccess, dstAccess);
 
@@ -909,8 +934,8 @@ public:
         // destination's set is taken over the future iterations only.
         assert(commonDepth - scopMinDepth + 1 >= 0);
         unsigned depthToKeep = commonDepth - scopMinDepth + 1;
-        srcMap = getMap(srcAccess, depthToKeep, false);
-        dstMap = getMap(dstAccess, depthToKeep, true);
+        srcMap = getMap(srcAccess, depthToKeep, /*getFuture=*/false);
+        dstMap = getMap(dstAccess, depthToKeep, /*getFuture=*/true);
       }
 
       // Only an answer of "definitely empty" disproves the dependence; an isl
@@ -1044,13 +1069,13 @@ bool haveCommonLoop(const LoopInfo &loopInfo, Instruction *a, Instruction *b) {
 /// \brief: Rules out the pairs whose successor can never execute after their
 /// predecessor at all.
 ///
-/// This is the "not in a loop" case of the rule that a dependence whose
-/// predecessor runs after its successor is vacuous: in
+/// Here is an example with a pair of WAW accesses (not in a loop):
 ///
 ///   A[j] = ...;
 ///   A[k] = ...;
 ///
-/// only A[j] -> A[k] has to be enforced. For two accesses inside one loop
+/// We should only annotate the dependence A[j] -> A[k], but not the other way
+/// around, as A[j] never executes after A[k]. For two accesses inside one loop
 /// this never fires, because the back edge makes each reachable from the
 /// other; there the same rule is applied per iteration, inside
 /// canBeViolatedInSameIteration.
@@ -1060,12 +1085,16 @@ void removeSucceedingPredecessor(DependenceMatrix &depMatrix) {
       depMatrix.setState(srcAccess, dstAccess, DependenceState::provenFalse());
 }
 
-/// \brief: Rules out the pairs that cannot be violated within one iteration
-/// and have no other iteration in which to be violated.
+/// \brief: Rules out the dependences between accesses that share no loop, and
+/// that either never touch the same address or never execute in the order
+/// srcAccess, dstAccess.
 void removeNonAliasing(DependenceMatrix &depMatrix,
                        AAManager::Result &aliasAnalysis,
                        const LoopInfo &loopInfo) {
   for (auto [srcAccess, dstAccess] : depMatrix.getUnknownDependences()) {
+    // Inside a common loop, the two could still conflict across different
+    // iterations, which the check below does not look at. Without one, there is
+    // no other iteration to consider, so the check below is sufficient.
     if (haveCommonLoop(loopInfo, srcAccess, dstAccess))
       continue;
 
@@ -1205,10 +1234,17 @@ void MemDepAnalysisPass::processScop(Scop &scop, DependenceMatrix &depMatrix,
 /// the predecessor in iteration i has to go before the successor in iteration
 /// i + distance. Example: (ld, st, 1) means the ld in iteration i has to go
 /// before the st in iteration i + 1.
-DependenceState toDependenceState(Dependence &dep, Instruction *srcAccess,
+///
+/// `dep` is null when the analysis reports no dependence.
+DependenceState toDependenceState(const std::unique_ptr<Dependence> &dep,
+                                  Instruction *srcAccess,
                                   Instruction *dstAccess) {
-  unsigned loopDepth = dep.getLevels();
-  std::optional<int64_t> distance = getDistance(&dep);
+  // No dependence reported at all is a proof that the two never conflict.
+  if (!dep)
+    return DependenceState::provenFalse();
+
+  unsigned loopDepth = dep->getLevels();
+  std::optional<int64_t> distance = getDistance(dep.get());
 
   // When no distance is available (example: histogram)
   //
@@ -1234,13 +1270,20 @@ DependenceState toDependenceState(Dependence &dep, Instruction *srcAccess,
   // not the innermost entry, which is what isDirectionNegative() answers --
   // it skips the leading `=` levels and reports whether the first level that
   // differs runs backwards.
-  if (dep.isDirectionNegative())
+  if (dep->isDirectionNegative())
     return DependenceState::provenFalse();
 
-  // Forward, then, but a negative innermost entry means an outer level is
-  // what carries it, so the distance we hold is not the one that matters.
-  // For a[i][j] = a[i-1][j+2] the vector is [1 -2]: the dependence is real,
-  // at distance 1 in i, and the -2 in j describes nothing we can report.
+  // `distance` is only the innermost entry of the distance vector. For
+  //
+  //   for (i) for (j) a[i][j] = a[i-1][j+2];
+  //
+  // the vector of the RAW dependence is [1 -2], so `distance` is -2. The check
+  // above did not return, because the first level that differs (i, with 1)
+  // runs forward: the dependence is real, and carried by the outer loop i.
+  //
+  // In general, a negative `distance` at this point means that some outer level
+  // carries the dependence. The distance that matters is the one of that outer
+  // level, which we do not report, so stay conservative.
   if (*distance < 0)
     return DependenceState::unknown();
 
@@ -1264,7 +1307,7 @@ DependenceState toDependenceState(Dependence &dep, Instruction *srcAccess,
   if (*distance == 0 && !srcAccess->comesBefore(dstAccess)) {
     bool outerLevelsAllEqual = true;
     for (unsigned level = 1; level < loopDepth; ++level)
-      if (dep.getDirection(level) != Dependence::DVEntry::EQ)
+      if (dep->getDirection(level) != Dependence::DVEntry::EQ)
         outerLevelsAllEqual = false;
     if (outerLevelsAllEqual)
       return DependenceState::provenFalse();
@@ -1303,14 +1346,8 @@ void MemDepAnalysisPass::refineWithDependenceAnalysis(
         dependenceAnalysis.depends(/* proceed */ srcAccess,
                                    /* succeed */ dstAccess, true);
 
-    // No dependence reported at all is a proof that the two never conflict.
-    if (!dep) {
-      depMatrix.setState(srcAccess, dstAccess, DependenceState::provenFalse());
-      continue;
-    }
-
-    depMatrix.setState(srcAccess, dstAccess,
-                       toDependenceState(*dep, srcAccess, dstAccess));
+    DependenceState state = toDependenceState(dep, srcAccess, dstAccess);
+    depMatrix.setState(srcAccess, dstAccess, state);
   }
 }
 
