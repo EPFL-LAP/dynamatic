@@ -133,10 +133,10 @@ void shared::LoadQueueOp::constructRegion() {
 
   BanbaSugar::comment("---- Computing outputs ----");
 
-  BanbaValue empty = isAllocated == BanbaValue(0, ldQDepth);
+  OrReduceOp orReduce = BanbaSugar::createOp<OrReduceOp>(isAllocated);
 
   driveLdQIsAllocated(isAllocated);
   driveLdQHead(head);
   driveLdQTail(tail);
-  driveLdQEmpty(empty);
+  driveLdQEmpty(~orReduce.getReduced());
 }

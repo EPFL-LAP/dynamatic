@@ -131,7 +131,10 @@ void HandshakeTransferOp::constructRegion() {
         {"There is one port.",
          "The port is ready when any entry wants its payload."});
 
-    drivePortReady(entryWantsPortPayload != zero);
+    OrReduceOp orReduce =
+        BanbaSugar::createOp<OrReduceOp>(entryWantsPortPayload);
+
+    drivePortReady(orReduce.getReduced());
 
     BanbaSugar::comment({"The entries that want the payload,",
                          "zeroed when the port is not valid."});

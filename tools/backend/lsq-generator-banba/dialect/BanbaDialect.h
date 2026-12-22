@@ -34,6 +34,7 @@ using mlir::DenseI32ArrayAttr;
 using mlir::Operation;
 using mlir::Type;
 using mlir::Value;
+using mlir::ValueRange;
 using mlir::OpTrait::TraitBase;
 } // namespace banba
 

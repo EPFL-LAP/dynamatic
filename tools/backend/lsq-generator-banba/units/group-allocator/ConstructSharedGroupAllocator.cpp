@@ -535,12 +535,12 @@ void shared::GaFifoOp::constructRegion() {
 
   BanbaValue groupInitValid = getGroupInitValid();
   BanbaValue groupAllocate = getGroupAllocate();
-  BanbaValue zero(0, numGroups);
 
   BanbaSugar::comment(
       "The group allocation token is valid if any group wishes to allocate.");
-  BanbaValue insValid =
-      BanbaSugar::createNamedWire(groupInitValid != zero, "ins_valid");
+  BanbaValue insValid = BanbaSugar::createNamedWire(
+      BanbaSugar::createOp<OrReduceOp>(groupInitValid).getReduced(),
+      "ins_valid");
 
   BanbaSugar::comment(
       {"Whether a group can leave the FIFO depends on which group it is,",
@@ -550,8 +550,9 @@ void shared::GaFifoOp::constructRegion() {
        "The FIFO therefore directly receives per-group \"transfer\" signals",
        "concatenated with each other: if there should be a transfer,",
        "we tell the FIFO its consumer is ready."});
-  BanbaValue outsReady =
-      BanbaSugar::createNamedWire(groupAllocate != zero, "outs_ready");
+  BanbaValue outsReady = BanbaSugar::createNamedWire(
+      BanbaSugar::createOp<OrReduceOp>(groupAllocate).getReduced(),
+      "outs_ready");
 
   BanbaSugar::comment(
       {"The data of this FIFO is valid signals concatenated together,",
