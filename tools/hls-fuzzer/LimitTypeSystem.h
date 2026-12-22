@@ -321,6 +321,31 @@ public:
     };
   }
 
+  TransferFnArray<ast::BreakStatement> getBreakStatementTransferFns() override {
+    return {
+        /*output=*/
+        OutputTransferFn<ast::BreakStatement, INPUT_DEPENDENCY>(
+            [](const ast::BreakStatement &, DepthTypingContext context) {
+              ++context.totalNumberOfStatements;
+              context.statementBudget = context.totalNumberOfStatements;
+              return context;
+            }),
+    };
+  }
+
+  TransferFnArray<ast::ContinueStatement>
+  getContinueStatementTransferFns() override {
+    return {
+        /*output=*/
+        OutputTransferFn<ast::ContinueStatement, INPUT_DEPENDENCY>(
+            [](const ast::ContinueStatement &, DepthTypingContext context) {
+              ++context.totalNumberOfStatements;
+              context.statementBudget = context.totalNumberOfStatements;
+              return context;
+            }),
+    };
+  }
+
   static ProbabilityTable<ExpressionKey>
   getExpressionProbabilityTable(const DepthTypingContext &context);
 

@@ -1,6 +1,7 @@
 #include "BasicCGenerator.h"
 
 #include "AST.h"
+#include "ProbabilityTable.h"
 #include "mlir/Support/IndentedOstream.h"
 
 #include "llvm/ADT/ScopeExit.h"
@@ -417,12 +418,26 @@ gen::BasicCGenerator::generateScalarParameter(OpaqueContext &&context) {
       [&]() -> std::optional<std::pair<ast::ScalarParameter, OpaqueContext>> {
     // Randomly shuffle the parameter ordering and find the first
     // parameter that passes type checking.
-    std::vector<ast::ScalarParameter> copy = scalarParameters;
-    for (auto &iter : localVariableStack)
-      llvm::append_range(copy, iter);
-    random.shuffle(copy);
+    std::vector<std::pair<ast::ScalarParameter, bool /*is function parameter*/>>
+        copy;
+    for (const auto &p : scalarParameters) {
+      copy.emplace_back(p, true);
+    }
+    for (const Scope &scope : localVariableStack)
+      for (const auto &p : scope.variables) {
+        copy.emplace_back(p, false);
+      }
+    std::vector<std::pair<bool, std::size_t>> probs = {{true, 1}, {false, 100}};
+    llvm::SmallVector<ast::ScalarParameter> result = random.shuffle(
+        copy, ProbabilityTable<bool>(std::move(probs)),
+        [](const std::pair<ast::ScalarParameter, bool> &pair) {
+          return pair.second;
+        },
+        [](const std::pair<ast::ScalarParameter, bool> &pair) {
+          return pair.first;
+        });
 
-    for (const ast::ScalarParameter &iter : copy)
+    for (const ast::ScalarParameter &iter : result)
       if (!typeSystem.discardExistingScalarParameterOpaque(iter, context))
         return generateWithDependencies<ast::ExistingScalarParameter>(
             std::move(context),
@@ -634,7 +649,7 @@ gen::BasicCGenerator::generateStructuredForStatement(OpaqueContext &&context) {
       },
       /*body=*/
       [&](OpaqueContext &&context) {
-        auto scopeExit = pushNewScope();
+        auto scopeExit = pushNewScope(ScopeType::Loop);
         addVariable(ast::PrimitiveType::UInt32, varName);
         return generateStatementList(std::move(context));
       },
@@ -665,12 +680,12 @@ gen::BasicCGenerator::generateIfElseStatement(OpaqueContext &&context) {
       },
       /*if clause=*/
       [&](OpaqueContext &&context) {
-        auto scopeExit = pushNewScope();
+        auto scopeExit = pushNewScope(ScopeType::IfElse);
         return generateStatementList(std::move(context));
       },
       /*else clause=*/
       [&](OpaqueContext &&context) {
-        auto scopeExit = pushNewScope();
+        auto scopeExit = pushNewScope(ScopeType::IfElse);
         return generateStatementList(std::move(context));
       },
       /*constructor=*/
@@ -755,6 +770,10 @@ void gen::BasicCGenerator::initGenerators() {
   statementGenerators.emplace_back(
       &BasicCGenerator::generateLocalVariableDeclarationStatement,
       ast::LocalVariableDeclarationStatement::Tag{});
+  statementGenerators.emplace_back(&BasicCGenerator::generateBreakStatement,
+                                   ast::BreakStatement::Tag{});
+  statementGenerators.emplace_back(&BasicCGenerator::generateContinueStatement,
+                                   ast::ContinueStatement::Tag{});
   statementGenerators.emplace_back(
       &BasicCGenerator::generateScalarAssignmentStatement,
       ast::ScalarAssignmentStatement::Tag{});
@@ -791,7 +810,7 @@ gen::BasicCGenerator::generateFunction(llvm::StringRef functionName) {
           },
           /*statement list=*/
           [&](OpaqueContext &&context) {
-            auto scopeExit = pushNewScope();
+            auto scopeExit = pushNewScope(ScopeType::Function);
             return generateStatementList(std::move(context));
           },
           /*return statement=*/
