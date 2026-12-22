@@ -96,20 +96,24 @@ void LsqOp::constructRegion() {
   BanbaValue stAddr =
       BanbaSugar::createNamedWire(getStoreInfo.getStAddr(), "st_addr");
 
+  BanbaValue ldQEmpty =
+      BanbaSugar::createNamedWire(loadQueue.getLdQEmpty(), "ld_q_empty");
+
+  BanbaValue stQEmpty =
+      BanbaSugar::createNamedWire(storeQueue.getStQEmpty(), "st_q_empty");
+
   groupAllocator.driveClk(getClk());
   groupAllocator.driveRst(getRst());
   groupAllocator.driveGroupInitValid(getGroupInitValid());
   groupAllocator.driveLdQTail(
       BanbaSugar::createNamedWire(loadQueue.getLdQTail(), "ld_q_tail"));
   groupAllocator.driveLdQHead(ldQHead);
-  groupAllocator.driveLdQEmpty(
-      BanbaSugar::createNamedWire(loadQueue.getLdQEmpty(), "ld_q_empty"));
+  groupAllocator.driveLdQEmpty(ldQEmpty);
   groupAllocator.driveStQTail(
       BanbaSugar::createNamedWire(storeQueue.getStQTail(), "st_q_tail"));
   groupAllocator.driveStQHead(
       BanbaSugar::createNamedWire(storeQueue.getStQHead(), "st_q_head"));
-  groupAllocator.driveStQEmpty(
-      BanbaSugar::createNamedWire(storeQueue.getStQEmpty(), "st_q_empty"));
+  groupAllocator.driveStQEmpty(stQEmpty);
 
   loadQueue.driveClk(getClk());
   loadQueue.driveRst(getRst());
@@ -242,4 +246,7 @@ void LsqOp::constructRegion() {
   driveWrReqAddr(stAddr);
   driveWrReqData(getStoreInfo.getStData());
   driveWrRespReady(writeResponse.getWrRespReady());
+
+  BanbaSugar::comment("The LSQ is empty when both queues are empty.");
+  driveEmpty(ldQEmpty & stQEmpty);
 }
