@@ -65,7 +65,7 @@
 #include "llvm/Analysis/DependenceAnalysis.h"
 
 #include "llvm/ADT/ArrayRef.h"
-#include "llvm/ADT/DenseMap.h"
+#include "llvm/ADT/MapVector.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/ADT/SmallVector.h"
 
@@ -352,59 +352,30 @@ enum class DependenceKind {
 };
 
 /// \brief: What a memory analysis has established about one ordered pair of
-/// memory accesses, together with the loop depth and iteration distance in
-/// the one case where those exist.
-class DependenceState {
-public:
-  /// Nothing established yet, which is where every entry starts.
-  DependenceState() = default;
-  static DependenceState unknown() { return DependenceState(); }
-
-  /// There is no dependence between the two accesses.
-  static DependenceState provenFalse() {
-    return DependenceState(DependenceKind::ProvenFalse, 0, 0);
-  }
-
-  /// There is a dependence, carried by the loop at nesting level
-  /// `loopDepth`: srcAccess in iteration i has to go before dstAccess in
-  /// iteration i + `distance`.
-  static DependenceState provenTrue(unsigned loopDepth, unsigned distance) {
-    return DependenceState(DependenceKind::ProvenTrue, loopDepth, distance);
-  }
-
-  DependenceKind getKind() const { return kind; }
-  bool isUnknown() const { return kind == DependenceKind::Unknown; }
-  bool isProvenTrue() const { return kind == DependenceKind::ProvenTrue; }
-  bool isProvenFalse() const { return kind == DependenceKind::ProvenFalse; }
-
-  /// The nesting level of the loop carrying a dependence that is known to
-  /// exist. Only a `ProvenTrue` state has one.
-  unsigned getLoopDepth() const {
-    assert(isProvenTrue() && "only a dependence known to exist has a depth");
-    return loopDepth;
-  }
-
-  /// The iteration distance of a dependence that is known to exist. Only a
-  /// `ProvenTrue` state has one.
-  unsigned getDistance() const {
-    assert(isProvenTrue() &&
-           "only a dependence known to exist has an iteration distance");
-    return distance;
-  }
-
-private:
-  DependenceState(DependenceKind kind, unsigned loopDepth, unsigned distance)
-      : kind(kind), loopDepth(loopDepth), distance(distance) {}
-
+/// memory accesses.
+struct DependenceState {
   DependenceKind kind = DependenceKind::Unknown;
+  /// The nesting level of the loop carrying the dependence. Only meaningful for
+  /// `ProvenTrue`, and 0 otherwise.
   unsigned loopDepth = 0;
+  /// The iteration distance: srcAccess in iteration i has to go before
+  /// dstAccess in iteration i + `distance`. Only meaningful for `ProvenTrue`,
+  /// and 0 otherwise.
   unsigned distance = 0;
+
+  static DependenceState unknown() { return {}; }
+  static DependenceState provenFalse() {
+    return {DependenceKind::ProvenFalse, 0, 0};
+  }
+  static DependenceState provenTrue(unsigned loopDepth, unsigned distance) {
+    return {DependenceKind::ProvenTrue, loopDepth, distance};
+  }
 };
 
 /// \brief: A short, human-readable spelling of a dependence state, for
 /// analyses that want to log individual decisions.
 [[maybe_unused]] llvm::StringRef toString(DependenceState state) {
-  switch (state.getKind()) {
+  switch (state.kind) {
   case DependenceKind::Unknown:
     return "unknown";
   case DependenceKind::ProvenTrue:
@@ -418,7 +389,7 @@ private:
 /// \brief: A single character standing for a dependence state, used when
 /// printing the matrix as a grid.
 char toChar(DependenceState state) {
-  switch (state.getKind()) {
+  switch (state.kind) {
   case DependenceKind::Unknown:
     return '?';
   case DependenceKind::ProvenTrue:
@@ -441,12 +412,12 @@ std::vector<Instruction *> collectMemoryAccesses(Function &llvmFunction) {
 
 /// \brief: The state of every ordered pair of memory accesses in a function.
 ///
-/// The matrix is indexed by (source, destination), where the source is the
-/// *predecessor* of the dependence and the destination its *successor*: the
-/// entry at `(src, dst)` answers "must `src` be ordered before `dst`?". It is
-/// therefore asymmetric, and `(src, dst)` and `(dst, src)` are two independent
-/// entries; the diagonal is present but meaningless, since an access is never
-/// a dependence of itself.
+/// The matrix maps each (source, destination) pair to its state, where the
+/// source is the *predecessor* of the dependence and the destination its
+/// *successor*: the entry of `(src, dst)` answers "must `src` be ordered before
+/// `dst`?". It is therefore asymmetric, and `(src, dst)` and `(dst, src)` are
+/// two independent entries; the diagonal is present but meaningless, since an
+/// access is never a dependence of itself.
 ///
 /// This is meant to be the shared substrate for the various analyses in this
 /// pass: each analysis refines the entries it can prove, and the final set of
@@ -454,78 +425,44 @@ std::vector<Instruction *> collectMemoryAccesses(Function &llvmFunction) {
 class DependenceMatrix {
 public:
   /// Builds a matrix covering `accesses`, with every entry set to `Unknown`.
-  /// Accesses are indexed in the order in which they are given.
   explicit DependenceMatrix(llvm::ArrayRef<Instruction *> accesses)
-      : accesses(accesses.begin(), accesses.end()),
-        states(accesses.size() * accesses.size()) {
-    for (auto [idx, access] : llvm::enumerate(this->accesses))
-      accessToIndex.try_emplace(access, idx);
-    // Every entry starts out `Unknown`, so every entry starts out in the set.
-    for (unsigned flatIndex = 0; flatIndex < states.size(); ++flatIndex)
-      unknownEntries.insert(unknownEntries.end(), flatIndex);
+      : accesses(accesses.begin(), accesses.end()) {
+    for (Instruction *srcAccess : accesses)
+      for (Instruction *dstAccess : accesses)
+        states.insert({{srcAccess, dstAccess}, DependenceState::unknown()});
   }
 
-  /// The number of memory accesses covered, i.e., the side length of the
-  /// matrix.
-  unsigned getNumAccesses() const { return accesses.size(); }
-
-  /// The memory accesses covered, in index order.
+  /// The memory accesses covered, in the order in which they were given.
   llvm::ArrayRef<Instruction *> getAccesses() const { return accesses; }
 
-  /// The index of an access, which must be one the matrix covers.
-  unsigned getIndexOf(Instruction *access) const {
-    auto it = accessToIndex.find(access);
-    assert(it != accessToIndex.end() &&
+  /// \brief: What is currently known about the dependence srcAccess ->
+  /// dstAccess. Both must be accesses the matrix covers.
+  DependenceState getState(Instruction *srcAccess,
+                           Instruction *dstAccess) const {
+    const auto *it = states.find({srcAccess, dstAccess});
+    assert(it != states.end() &&
            "memory access is not covered by this dependence matrix");
     return it->second;
   }
 
-  /// \brief: What is currently known about the dependence srcAccess ->
-  /// dstAccess.
-  DependenceState getState(Instruction *srcAccess,
-                           Instruction *dstAccess) const {
-    return states[getFlatIndex(getIndexOf(srcAccess), getIndexOf(dstAccess))];
-  }
-  DependenceState getState(unsigned srcIndex, unsigned dstIndex) const {
-    return states[getFlatIndex(srcIndex, dstIndex)];
-  }
-
   /// \brief: Records what an analysis has established about the dependence
-  /// srcAccess -> dstAccess. Keeps `unknownEntries` in step.
-  void setState(unsigned srcIndex, unsigned dstIndex, DependenceState state) {
-    unsigned flatIndex = getFlatIndex(srcIndex, dstIndex);
-    if (state.isUnknown())
-      unknownEntries.insert(flatIndex);
-    else
-      unknownEntries.erase(flatIndex);
-    states[flatIndex] = state;
-  }
+  /// srcAccess -> dstAccess. Both must be accesses the matrix covers.
   void setState(Instruction *srcAccess, Instruction *dstAccess,
                 DependenceState state) {
-    setState(getIndexOf(srcAccess), getIndexOf(dstAccess), state);
+    auto *it = states.find({srcAccess, dstAccess});
+    assert(it != states.end() &&
+           "memory access is not covered by this dependence matrix");
+    it->second = state;
   }
 
-  /// The number of entries no analysis has settled yet.
-  unsigned getNumUnknown() const { return unknownEntries.size(); }
-
   /// \brief: The dependences that are still `Unknown`, as (source,
-  /// destination) access pairs, in the same row-major order as the matrix.
-  ///
-  /// This is what a refinement pass should loop over: it costs the number of
-  /// entries still open rather than a full rescan of the matrix, and entries
-  /// an earlier pass has already settled are skipped for free.
-  ///
-  /// The result is a snapshot, so refining entries while looping over it is
-  /// safe. Reading the live set instead would not be: settling an entry
-  /// erases it from `unknownEntries`, which invalidates an iterator to it.
+  /// destination) access pairs. This is what a refinement pass should loop
+  /// over: the entries an earlier pass has settled are skipped.
   std::vector<InstPairType> getUnknownDependences() const {
     std::vector<InstPairType> unknownPairs;
-    unknownPairs.reserve(unknownEntries.size());
-
-    for (unsigned flatIndex : unknownEntries)
-      unknownPairs.emplace_back(accesses[flatIndex / getNumAccesses()],
-                                accesses[flatIndex % getNumAccesses()]);
-
+    for (const auto &[accessPair, state] : states)
+      if (state.kind == DependenceKind::Unknown)
+        unknownPairs.push_back(accessPair);
     return unknownPairs;
   }
 
@@ -541,10 +478,9 @@ public:
   std::vector<InstPairType> getDependencePairs() const {
     std::vector<InstPairType> depPairList;
 
-    for (Instruction *srcAccess : accesses)
-      for (Instruction *dstAccess : accesses)
-        if (!getState(srcAccess, dstAccess).isProvenFalse())
-          depPairList.emplace_back(srcAccess, dstAccess);
+    for (const auto &[accessPair, state] : states)
+      if (state.kind != DependenceKind::ProvenFalse)
+        depPairList.push_back(accessPair);
 
     return depPairList;
   }
@@ -572,50 +508,47 @@ public:
   /// proven true, 'F' for proven false, '?' for unknown), rows being sources
   /// and columns destinations, preceded by the legend of access indices.
   void print(llvm::raw_ostream &os) const {
-    os << "Dependence matrix over " << getNumAccesses() << " memory accesses, "
-       << getNumUnknown()
+    os << "Dependence matrix over " << accesses.size() << " memory accesses, "
+       << getUnknownDependences().size()
        << " entries still unknown (rows: source/predecessor, columns: "
           "destination/successor):\n";
     for (auto [idx, access] : llvm::enumerate(accesses))
       os << "  [" << idx << "]" << *access << "\n";
-    for (unsigned srcIndex = 0; srcIndex < getNumAccesses(); ++srcIndex) {
+    for (Instruction *srcAccess : accesses) {
       os << "  ";
-      for (unsigned dstIndex = 0; dstIndex < getNumAccesses(); ++dstIndex)
-        os << toChar(getState(srcIndex, dstIndex));
+      for (Instruction *dstAccess : accesses)
+        os << toChar(getState(srcAccess, dstAccess));
       os << "\n";
     }
   }
 
 private:
-  /// The offset of an entry in the row-major `states` array.
-  unsigned getFlatIndex(unsigned srcIndex, unsigned dstIndex) const {
-    assert(srcIndex < getNumAccesses() && dstIndex < getNumAccesses() &&
-           "dependence matrix index out of range");
-    return srcIndex * getNumAccesses() + dstIndex;
-  }
-
-  /// The accesses covered, in index order.
+  /// The accesses covered, in the order in which they were given.
   llvm::SmallVector<Instruction *> accesses;
-  /// The reverse of `accesses`.
-  llvm::DenseMap<Instruction *, unsigned> accessToIndex;
-  /// The entries, stored row-major: the state of (srcIndex, dstIndex) lives at
-  /// `srcIndex * getNumAccesses() + dstIndex`.
-  std::vector<DependenceState> states;
-  /// The flat indices of the entries that are still `Unknown`, maintained by
-  /// setState() so that a refinement pass never has to rescan the matrix to
-  /// find the work it has left. Ordered, so iteration is deterministic and
-  /// follows the same row-major order as `states`.
-  std::set<unsigned> unknownEntries;
+  /// The state of every (source, destination) pair. A MapVector iterates in
+  /// insertion order, so the result does not depend on pointer values.
+  llvm::MapVector<InstPairType, DependenceState> states;
 };
 
 } // namespace
 
-/// \brief: can this dependency be violated in the same iteration of a
-/// loop/outside of a loop? Either:
-/// - LLVM aliasanalysis finds that there is no alias, so they cannot touch the
-///  same address, or
-/// - the successor is semantically before the predecessor: In this case there
-/// is no conflict if the successor runs before the predecessor
+/// \brief: Can the dependence srcAccess -> dstAccess be violated within a
+/// single iteration of the loops the two accesses share?
+///
+/// This needs both of the following to hold for that one iteration:
+/// - the two may touch the same address (according to LLVM's alias analysis),
+///   and
+/// - dstAccess can execute after srcAccess in program order. Otherwise
+///   dstAccess is meant to go first, and there is no order to violate.
+///
+/// Two accesses that share no loop, as in
+///
+///   A[j] = ...;
+///   A[k] = ...;
+///
+/// have no other iteration to conflict in. The code they share then counts as
+/// one single iteration, so for them this answers whether the dependence can be
+/// violated at all (see removeNonAliasing).
 bool canBeViolatedInSameIteration(Instruction *srcAccess,
                                   Instruction *dstAccess,
                                   AAManager::Result &aliasAnalysis,
@@ -931,13 +864,26 @@ public:
 
       isl::map srcMap, dstMap;
 
-      // The restricted intersection below only looks at later iterations of
-      // the destination, so it is only allowed when two things hold: the
-      // dependence cannot be violated within one iteration, and the dataflow
-      // already orders the two. Without the second condition a pair whose
-      // same-iteration order merely happens to be favourable would be judged
-      // on later iterations alone, which is not enough when the Scop sits
-      // inside a loop it does not contain (lu's pivot swap).
+      // We want to rule out srcAccess -> dstAccess when no execution of
+      // dstAccess that comes after srcAccess can touch the same address.
+      //
+      // By default, we compare all the addresses the two ever access. This can
+      // keep a dependence that does not exist, e.g., in
+      //
+      //   for (int i = 0; i < n; i++)
+      //     a[i] = a[i] + 5;
+      //
+      // the store and the load access the same addresses, but no load touches
+      // an address that was stored to in an *earlier* iteration, so the RAW
+      // dependence can be ruled out.
+      //
+      // To see this, we compare srcAccess only against the later iterations of
+      // dstAccess. Ignoring the current iteration requires that:
+      // 1. the dependence cannot be violated within one iteration, and
+      // 2. the dataflow already orders the two accesses. Without this, a pair
+      //    whose same-iteration order merely happens to be favourable would be
+      //    judged on later iterations alone, which is not enough when the Scop
+      //    sits inside a loop it does not contain (lu's pivot swap).
       if (canBeViolatedInSameIteration(srcAccess, dstAccess, aliasAnalysis,
                                        *loopInfo) ||
           !isOrderedByDataflow(srcAccess, dstAccess)) {
@@ -1137,16 +1083,14 @@ std::map<Instruction *, LLVMMemDependency> DependenceMatrix::toDependencyMap(
     assert(nameMapping.count(srcAccess) > 0 && "Unnamed load/store op!");
     assert(nameMapping.count(dstAccess) > 0 && "Unnamed load/store op!");
 
-    // A pair that is still `Unknown` is reported conservatively, and no
-    // analysis has given it a depth or a distance to report.
+    // A pair that is still `Unknown` is reported conservatively, with a depth
+    // and a distance of 0.
     DependenceState state = getState(srcAccess, dstAccess);
-    unsigned loopDepth = state.isProvenTrue() ? state.getLoopDepth() : 0;
-    unsigned distance = state.isProvenTrue() ? state.getDistance() : 0;
 
     LLVMMemDependency &deps = instToDepsMap[srcAccess];
     deps.name = nameMapping.at(srcAccess);
-    deps.destAndDepthAndDist.emplace_back(nameMapping.at(dstAccess), loopDepth,
-                                          distance);
+    deps.destAndDepthAndDist.emplace_back(nameMapping.at(dstAccess),
+                                          state.loopDepth, state.distance);
   }
 
   return instToDepsMap;
