@@ -40,15 +40,19 @@ module ENTITY_NAME #(
     .outs_valid (join_valid             )
   );
 
+  // Operations of the Vivado IP core. The ordered comparisons are false when
+  // an operand is NaN; "unordered" and "not equal" are true.
   localparam [7:0]
     AP_OEQ = 8'b00010100,
     AP_OGT = 8'b00100100,
     AP_OGE = 8'b00110100,
     AP_OLT = 8'b00001100,
     AP_OLE = 8'b00011100,
-    AP_ONE = 8'b00101100,
+    AP_UNE = 8'b00101100,
     AP_UNO = 8'b00000100;
 
+  // Whether the result of the core is complemented
+  reg is_complemented;
 
   // Compare the two strings
   reg [10*8:0] oeq_type = "OEQ";
@@ -56,30 +60,62 @@ module ENTITY_NAME #(
   reg [10*8:0] oge_type = "OGE";
   reg [10*8:0] olt_type = "OLT";
   reg [10*8:0] ole_type = "OLE";
-  reg [10*8:0] one_type = "ONE";
+  reg [10*8:0] ord_type = "ORD";
+  reg [10*8:0] ugt_type = "UGT";
+  reg [10*8:0] uge_type = "UGE";
+  reg [10*8:0] ult_type = "ULT";
+  reg [10*8:0] ule_type = "ULE";
+  reg [10*8:0] une_type = "UNE";
   reg [10*8:0] uno_type = "UNO";
 
+  // The 14 predicates are 7 pairs of complementary predicates: OLT/UGE,
+  // OLE/UGT, OGT/ULE, OGE/ULT, OEQ/UNE, ORD/UNO, and ONE/UEQ. The 7 operations
+  // of the core cover the pair OEQ/UNE twice and the pair ONE/UEQ not at all.
+  // A predicate that the core does not have is the complement of the other
+  // predicate of its pair, except ONE and UEQ: they need two results (e.g.,
+  // ONE is UNE and not UNO), so a second core or a NaN check on the operands.
   always @(*) begin
+    is_complemented = 1'b0;
     if(cmp_predicate == oeq_type) begin
-      opcode = AP_OEQ; // 8'b00010100
+      opcode = AP_OEQ;
     end
     else if (cmp_predicate == ogt_type) begin
-      opcode = AP_OGT; // 8'b00100100
+      opcode = AP_OGT;
     end
     else if (cmp_predicate == oge_type) begin
-      opcode = AP_OGE; // 8'b00110100
+      opcode = AP_OGE;
     end
     else if (cmp_predicate == olt_type) begin
-      opcode = AP_OLT; // 8'b00001100
+      opcode = AP_OLT;
     end
     else if (cmp_predicate == ole_type) begin
-      opcode = AP_OLE; // 8'b00011100
+      opcode = AP_OLE;
     end
-    else if (cmp_predicate == one_type) begin
-      opcode = AP_ONE; // 8'b00101100
+    else if (cmp_predicate == ord_type) begin
+      opcode = AP_UNO;
+      is_complemented = 1'b1;
+    end
+    else if (cmp_predicate == ugt_type) begin
+      opcode = AP_OLE;
+      is_complemented = 1'b1;
+    end
+    else if (cmp_predicate == uge_type) begin
+      opcode = AP_OLT;
+      is_complemented = 1'b1;
+    end
+    else if (cmp_predicate == ult_type) begin
+      opcode = AP_OGE;
+      is_complemented = 1'b1;
+    end
+    else if (cmp_predicate == ule_type) begin
+      opcode = AP_OGT;
+      is_complemented = 1'b1;
+    end
+    else if (cmp_predicate == une_type) begin
+      opcode = AP_UNE;
     end
     else if (cmp_predicate == uno_type) begin
-      opcode = AP_UNO; // 8'b00000100
+      opcode = AP_UNO;
     end else begin
       $fatal("Unsupported comparator predicate"); 
     end
@@ -109,7 +145,7 @@ module ENTITY_NAME #(
     .m_axis_result_tdata  ( ip_result )
   );
 
-  assign result = result_tmp[0];
+  assign result = result_tmp[0] ^ is_complemented;
 
 
 
