@@ -73,8 +73,10 @@ public:
     return statementsLeft(context) < 2;
   }
 
-  static bool discardLocalVariableDeclarationStatement(const DepthTypingContext &context) {
-    // A new local variable should only be declared if there are statements left to make use of it.
+  static bool
+  discardLocalVariableDeclarationStatement(const DepthTypingContext &context) {
+    // A new local variable should only be declared if there are statements left
+    // to make use of it.
     return statementsLeft(context) < 2;
   }
 
@@ -300,15 +302,18 @@ public:
     };
   }
 
-TransferFnArray<ast::LocalVariableDeclarationStatement>
+  TransferFnArray<ast::LocalVariableDeclarationStatement>
   getLocalVariableDeclarationStatementTransferFns() override {
     return {
         /*data type=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
-        /*local variable=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
+        /*local variable=*/
+        copyFromInput<ast::LocalVariableDeclarationStatement>(),
         /*initializer=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
         /*output=*/
-        OutputTransferFn<ast::LocalVariableDeclarationStatement, INPUT_DEPENDENCY>(
-            [](const ast::LocalVariableDeclarationStatement &, DepthTypingContext context) {
+        OutputTransferFn<ast::LocalVariableDeclarationStatement,
+                         INPUT_DEPENDENCY>(
+            [](const ast::LocalVariableDeclarationStatement &,
+               DepthTypingContext context) {
               // The declaration counts towards the statement limit.
               ++context.totalNumberOfStatements;
               return context;

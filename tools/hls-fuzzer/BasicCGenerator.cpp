@@ -483,7 +483,7 @@ gen::BasicCGenerator::generateScalarType(
 std::pair<ast::ReturnType, gen::OpaqueContext>
 gen::BasicCGenerator::generateReturnType(OpaqueContext &&context) const {
   // Candidates for return types are all primitive types as well as 'void'.
-  // (i.e., one more than thypee number of primitive types).
+  // (i.e., one more than the number of primitive types).
   std::array<ast::ReturnType, ast::PrimitiveType::ALL_PRIMITIVES.size() + 1>
       candidates;
   llvm::copy(ast::PrimitiveType::ALL_PRIMITIVES, candidates.begin());
@@ -681,13 +681,16 @@ gen::BasicCGenerator::generateIfElseStatement(OpaqueContext &&context) {
       });
 }
 
-std::optional<std::pair<ast::LocalVariableDeclarationStatement, gen::OpaqueContext>>
-gen::BasicCGenerator::generateLocalVariableDeclarationStatement(OpaqueContext &&context) {
+std::optional<
+    std::pair<ast::LocalVariableDeclarationStatement, gen::OpaqueContext>>
+gen::BasicCGenerator::generateLocalVariableDeclarationStatement(
+    OpaqueContext &&context) {
   if (typeSystem.discardLocalVariableDeclarationStatementOpaque(context))
     return std::nullopt;
 
   return generateWithDependencies<ast::LocalVariableDeclarationStatement>(
-      std::move(context), typeSystem.getLocalVariableDeclarationStatementTransferFns(),
+      std::move(context),
+      typeSystem.getLocalVariableDeclarationStatementTransferFns(),
       /*data type=*/
       [&](OpaqueContext &&context) {
         return generateScalarType(std::move(context));
@@ -703,11 +706,13 @@ gen::BasicCGenerator::generateLocalVariableDeclarationStatement(OpaqueContext &&
         return generateExpression(std::move(context));
       },
       /*constructor=*/
-      [&](ast::ScalarType &&dataType, std::string &&localVariable, ast::Expression &&initializer) {
+      [&](ast::ScalarType &&dataType, std::string &&localVariable,
+          ast::Expression &&initializer) {
         addVariable(dataType, localVariable);
         initializer = safeCastAsNeeded(dataType, std::move(initializer));
-        return ast::LocalVariableDeclarationStatement(
-            std::move(dataType), std::move(localVariable), std::move(initializer));
+        return ast::LocalVariableDeclarationStatement(std::move(dataType),
+                                                      std::move(localVariable),
+                                                      std::move(initializer));
       });
 }
 
@@ -747,8 +752,9 @@ void gen::BasicCGenerator::initGenerators() {
       ast::StructuredForStatement::Tag{});
   statementGenerators.emplace_back(&BasicCGenerator::generateIfElseStatement,
                                    ast::IfElseStatement::Tag{});
-  statementGenerators.emplace_back(&BasicCGenerator::generateLocalVariableDeclarationStatement,
-                                   ast::LocalVariableDeclarationStatement::Tag{});                                 
+  statementGenerators.emplace_back(
+      &BasicCGenerator::generateLocalVariableDeclarationStatement,
+      ast::LocalVariableDeclarationStatement::Tag{});
   statementGenerators.emplace_back(
       &BasicCGenerator::generateScalarAssignmentStatement,
       ast::ScalarAssignmentStatement::Tag{});

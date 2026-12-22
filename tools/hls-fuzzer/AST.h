@@ -589,8 +589,10 @@ class IfElseStatement;
 class LocalVariableDeclarationStatement;
 
 class Statement {
-  using Variant = std::variant<ArrayAssignmentStatement, StructuredForStatement,
-                               IfElseStatement, LocalVariableDeclarationStatement, ScalarAssignmentStatement>;
+  using Variant =
+      std::variant<ArrayAssignmentStatement, StructuredForStatement,
+                   IfElseStatement, LocalVariableDeclarationStatement,
+                   ScalarAssignmentStatement>;
 
 public:
   Statement() = default;
@@ -738,15 +740,18 @@ private:
 llvm::raw_ostream &operator<<(llvm::raw_ostream &os,
                               const IfElseStatement &ifElse);
 
-/// ASTNode representing a local variable declaration statement.                              
+/// ASTNode representing a local variable declaration statement.
+/// Currently, each local variable decl statement has its own initializer to
+/// avoid use before definition bugs
 class LocalVariableDeclarationStatement {
 public:
-  LocalVariableDeclarationStatement(ScalarType dataType, std::string name, Expression initializer)
-      : dataType(std::move(dataType)),
-        name(std::move(name)), initializer(std::move(initializer)) {}
+  LocalVariableDeclarationStatement(ScalarType dataType, std::string name,
+                                    Expression initializer)
+      : dataType(std::move(dataType)), name(std::move(name)),
+        initializer(std::move(initializer)) {}
 
   /// Returns the type of the local variable.
-  ScalarType getDataType() const { return dataType; }      
+  ScalarType getDataType() const { return dataType; }
 
   /// Returns the name of the local variable.
   llvm::StringRef getName() const { return name; }
@@ -769,8 +774,9 @@ private:
   Expression initializer;
 };
 
-llvm::raw_ostream &operator<<(llvm::raw_ostream &os,
-                              const LocalVariableDeclarationStatement &localVariable);
+llvm::raw_ostream &
+operator<<(llvm::raw_ostream &os,
+           const LocalVariableDeclarationStatement &localVariable);
 
 /// AST-Node representing a scalar function parameter in C.
 class ScalarParameter {

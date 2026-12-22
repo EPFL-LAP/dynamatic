@@ -943,8 +943,8 @@ public:
   virtual TransferFnArray<ast::IfElseStatement>
   getIfElseStatementTransferFns() = 0;
 
-  virtual bool
-  discardLocalVariableDeclarationStatementOpaque(const OpaqueContext &context) = 0;
+  virtual bool discardLocalVariableDeclarationStatementOpaque(
+      const OpaqueContext &context) = 0;
 
   virtual TransferFnArray<ast::LocalVariableDeclarationStatement>
   getLocalVariableDeclarationStatementTransferFns() = 0;
@@ -1402,7 +1402,8 @@ public:
   getLocalVariableDeclarationStatementTransferFns() override {
     return {
         /*data type=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
-        /*local variable=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
+        /*local variable=*/
+        copyFromInput<ast::LocalVariableDeclarationStatement>(),
         /*initializer=*/copyFromInput<ast::LocalVariableDeclarationStatement>(),
         /*output=*/copyInputToOutput<ast::LocalVariableDeclarationStatement>(),
     };
@@ -1517,8 +1518,10 @@ public:
     return self().discardIfElseStatement(context.cast<TypingContext>());
   }
 
-  bool discardLocalVariableDeclarationStatementOpaque(const OpaqueContext &context) final {
-    return self().discardLocalVariableDeclarationStatement(context.cast<TypingContext>());
+  bool discardLocalVariableDeclarationStatementOpaque(
+      const OpaqueContext &context) final {
+    return self().discardLocalVariableDeclarationStatement(
+        context.cast<TypingContext>());
   }
 
   ProbabilityTable<ExpressionKey>
@@ -1612,7 +1615,8 @@ public:
     else if constexpr (std::is_same_v<ASTNode, ast::IfElseStatement>)
       return target.Target::getIfElseStatementTransferFns(
           std::forward<Args>(args)...);
-    else if constexpr (std::is_same_v<ASTNode, ast::LocalVariableDeclarationStatement>)
+    else if constexpr (std::is_same_v<ASTNode,
+                                      ast::LocalVariableDeclarationStatement>)
       return target.Target::getLocalVariableDeclarationStatementTransferFns(
           std::forward<Args>(args)...);
     else {
@@ -1708,9 +1712,10 @@ public:
     else if constexpr (std::is_same_v<ASTNode, ast::IfElseStatement>)
       return target.Target::discardIfElseStatement(context,
                                                    std::forward<Args>(args)...);
-    else if constexpr (std::is_same_v<ASTNode, ast::LocalVariableDeclarationStatement>)
+    else if constexpr (std::is_same_v<ASTNode,
+                                      ast::LocalVariableDeclarationStatement>)
       return target.Target::discardLocalVariableDeclarationStatement(
-          context, std::forward<Args>(args)...);                                               
+          context, std::forward<Args>(args)...);
     else {
       static_assert(sizeof(ASTNode) == 0,
                     "'ASTNode' is not a non-terminal that can be discarded");

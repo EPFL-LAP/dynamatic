@@ -116,7 +116,8 @@ private:
   std::optional<std::pair<ast::IfElseStatement, OpaqueContext>>
   generateIfElseStatement(OpaqueContext &&context);
 
-  std::optional<std::pair<ast::LocalVariableDeclarationStatement, OpaqueContext>>
+  std::optional<
+      std::pair<ast::LocalVariableDeclarationStatement, OpaqueContext>>
   generateLocalVariableDeclarationStatement(OpaqueContext &&context);
 
   Randomly &random;
