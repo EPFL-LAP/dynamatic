@@ -36,6 +36,9 @@ void LsqOp::constructRegion() {
   shared::GetLoadInfoOp getLoadInfo =
       BanbaSugar::createOpFromConfig<shared::GetLoadInfoOp>();
 
+  shared::LoadAddrReadyOp loadAddrReady =
+      BanbaSugar::createOpFromConfig<shared::LoadAddrReadyOp>();
+
   BanbaValue ldQAllocating = BanbaSugar::createNamedWire(
       groupAllocator.getLdQAllocating(), "ld_q_allocating");
 
@@ -56,6 +59,12 @@ void LsqOp::constructRegion() {
 
   BanbaValue ldAddr =
       BanbaSugar::createNamedWire(getLoadInfo.getLdAddr(), "ld_addr");
+
+  BanbaValue ldIssueTransfer = BanbaSugar::createNamedWire(
+      loadIssue.getLdIssueTransfer(), "ld_issue_transfer");
+
+  BanbaValue portIdxToLoad = BanbaSugar::createNamedWire(
+      getLoadInfo.getPortIdxToLoad(), "port_idx_to_load");
 
   groupAllocator.driveClk(getClk());
   groupAllocator.driveRst(getRst());
@@ -79,8 +88,7 @@ void LsqOp::constructRegion() {
       BanbaSugar::createNamedWire(groupAllocator.getNumLoads(), "num_loads"));
   loadQueue.driveLdQPortIdxGa(BanbaSugar::createNamedWire(
       groupAllocator.getLdQPortIdx(), "ld_q_port_idx_ga"));
-  loadQueue.driveLdIssueTransfer(BanbaSugar::createNamedWire(
-      loadIssue.getLdIssueTransfer(), "ld_issue_transfer"));
+  loadQueue.driveLdIssueTransfer(ldIssueTransfer);
 
   storeQueue.driveClk(getClk());
   storeQueue.driveRst(getRst());
@@ -133,8 +141,7 @@ void LsqOp::constructRegion() {
       getLoadInfo.getLdIsAllocated(), "ld_is_allocated"));
   loadIssue.driveLdAddrValid(BanbaSugar::createNamedWire(
       getLoadInfo.getLdAddrValid(), "ld_addr_valid"));
-  loadIssue.drivePortIdxToLoad(BanbaSugar::createNamedWire(
-      getLoadInfo.getPortIdxToLoad(), "port_idx_to_load"));
+  loadIssue.drivePortIdxToLoad(portIdxToLoad);
   loadIssue.drivePreventDropFifoEmpty(BanbaSugar::createNamedWire(
       loadReturn.getPreventDropFifoEmpty(), "prevent_drop_fifo_empty"));
   loadIssue.driveRdReqReady(getRdReqReady());
@@ -155,7 +162,11 @@ void LsqOp::constructRegion() {
   getLoadInfo.driveLdPortAddr(getLdPortAddr());
   getLoadInfo.driveLdPortAddrValid(getLdPortAddrValid());
 
+  loadAddrReady.driveLdIssueTransfer(ldIssueTransfer);
+  loadAddrReady.drivePortIdxToLoad(portIdxToLoad);
+
   driveGroupInitReady(groupAllocator.getGroupInitReady());
+  driveLdPortAddrReady(loadAddrReady.getLdPortAddrReady());
   driveLdPortData(loadReturn.getLdPortData());
   driveLdPortDataValid(loadReturn.getLdPortDataValid());
   driveStPortAddrReady(stAddrDispatcher.getPortReady());

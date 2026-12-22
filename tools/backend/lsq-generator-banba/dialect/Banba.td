@@ -192,5 +192,6 @@ include "../units/write-response/WriteResponseOps.td"
 include "../units/load-issue/LoadIssueOps.td"
 include "../units/load-return/LoadReturnOps.td"
 include "../units/get-load-info/GetLoadInfoOps.td"
+include "../units/load-addr-ready/LoadAddrReadyOps.td"
 
 #endif // BANBA_TD
