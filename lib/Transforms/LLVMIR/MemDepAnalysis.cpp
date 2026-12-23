@@ -67,6 +67,7 @@
 #include "llvm/ADT/ArrayRef.h"
 #include "llvm/ADT/MapVector.h"
 #include "llvm/ADT/STLExtras.h"
+#include "llvm/ADT/Sequence.h"
 #include "llvm/ADT/SmallVector.h"
 
 #define DEBUG_TYPE "mem-dep-analysis"
@@ -335,15 +336,16 @@ std::optional<int64_t> getDistance(Dependence *d) {
 
 using InstPairType = std::pair<Instruction *, Instruction *>;
 
-// Terminology: a memory dependence is between srcAccess -> dstAccess 
-// A memory dependence means that a memory violation can occur between 
-// srcAccess and dstAccess. 
+// Terminology: a memory dependence srcAccess -> dstAccess means that srcAccess
+// has to access the memory before dstAccess does. It exists if all of the
+// following hold for some execution of srcAccess and some execution of
+// dstAccess:
+// 1. at least one of the two is a write,
+// 2. both access the same address,
+// 3. srcAccess comes before dstAccess in program order, and
+// 4. nothing else (e.g., the dataflow) already enforces that order at runtime.
 //
-// The dependence "can be violated" if the following holds for a specific access:
-// 1. either dstAccess or srcAccess is a write
-// 2. both dstAccess and srcAccess write/read to the same address
-// 3. dstAccess is before srcAccess in program order
-// 4. srcAccess happens before dstAccess in program order
+// A dependence is directed: dstAccess -> srcAccess is a separate dependence.
 
 namespace {
 
@@ -542,14 +544,22 @@ private:
 
 } // namespace
 
-/// \brief: Can the dependence srcAccess -> dstAccess be violated within a
-/// single iteration of the loops the two accesses share?
+/// \brief: Is there a dependence srcAccess -> dstAccess within a single
+/// iteration of the loops the two accesses share?
+///
+/// We need this check because neither analysis below answers the question for
+/// every pair:
+/// - LLVM's DependenceAnalysis does not tell the two directions apart within
+///   one iteration: it reports a distance of 0 for both. We also only query it
+///   for pairs inside one basic block.
+/// - The Polly-based analysis compares the sets of addresses accessed per
+///   iteration, which says nothing about the order inside an iteration.
 ///
 /// This needs both of the following to hold for that one iteration:
 /// - the two may touch the same address (according to LLVM's alias analysis),
 ///   and
 /// - dstAccess can execute after srcAccess in program order. Otherwise
-///   dstAccess is meant to go first, and there is no order to violate.
+///   dstAccess is meant to go first, which is the opposite dependence.
 ///
 /// Whether the two can actually be reordered at runtime is not checked here: we
 /// conservatively assume that they can.
@@ -560,12 +570,11 @@ private:
 ///   A[k] = ...;
 ///
 /// have no other iteration to conflict in. The code they share then counts as
-/// one single iteration, so for them this answers whether the dependence can be
-/// violated at all (see removeNonAliasing).
-bool canBeViolatedInSameIteration(Instruction *srcAccess,
-                                  Instruction *dstAccess,
-                                  AAManager::Result &aliasAnalysis,
-                                  const LoopInfo &loopInfo) {
+/// one single iteration, so for them this answers whether there is a dependence
+/// at all (see removeNonAliasing).
+bool isDependenceInSameIteration(Instruction *srcAccess, Instruction *dstAccess,
+                                 AAManager::Result &aliasAnalysis,
+                                 const LoopInfo &loopInfo) {
   // Can they touch the same address at all, for one valuation of the
   // surrounding induction variables?
   if (aliasAnalysis.alias(MemoryLocation::get(srcAccess),
@@ -903,7 +912,7 @@ public:
       //
       // To see this, we compare srcAccess only against the later iterations of
       // dstAccess. Ignoring the current iteration requires that:
-      // 1. the dependence cannot be violated within one iteration, and
+      // 1. there is no such dependence within one iteration, and
       // 2. the dataflow already orders the two accesses. Without this, a pair
       //    whose same-iteration order merely happens to be favourable would be
       //    judged on later iterations alone, which is not enough when the Scop
@@ -912,8 +921,8 @@ public:
       // Default case (at least one of the two requirements does not hold): we
       // conservatively take the sets of ALL indices that srcAccess and
       // dstAccess ever access.
-      if (canBeViolatedInSameIteration(srcAccess, dstAccess, aliasAnalysis,
-                                       *loopInfo) ||
+      if (isDependenceInSameIteration(srcAccess, dstAccess, aliasAnalysis,
+                                      *loopInfo) ||
           !isOrderedByDataflow(srcAccess, dstAccess)) {
         srcMap = getMap(srcAccess, /*depthToKeep=*/0, /*getFuture=*/false);
         dstMap = getMap(dstAccess, /*depthToKeep=*/0, /*getFuture=*/false);
@@ -1066,8 +1075,8 @@ bool haveCommonLoop(const LoopInfo &loopInfo, Instruction *a, Instruction *b) {
   return false;
 }
 
-/// \brief: Rules out the pairs whose successor can never execute after their
-/// predecessor at all.
+/// \brief: Rules out the pairs whose destination can never execute after their
+/// source at all.
 ///
 /// Here is an example with a pair of WAW accesses (not in a loop):
 ///
@@ -1078,7 +1087,7 @@ bool haveCommonLoop(const LoopInfo &loopInfo, Instruction *a, Instruction *b) {
 /// around, as A[j] never executes after A[k]. For two accesses inside one loop
 /// this never fires, because the back edge makes each reachable from the
 /// other; there the same rule is applied per iteration, inside
-/// canBeViolatedInSameIteration.
+/// isDependenceInSameIteration.
 void removeSucceedingPredecessor(DependenceMatrix &depMatrix) {
   for (auto [srcAccess, dstAccess] : depMatrix.getUnknownDependences())
     if (!isPotentiallyReachable(srcAccess, dstAccess))
@@ -1098,8 +1107,8 @@ void removeNonAliasing(DependenceMatrix &depMatrix,
     if (haveCommonLoop(loopInfo, srcAccess, dstAccess))
       continue;
 
-    if (!canBeViolatedInSameIteration(srcAccess, dstAccess, aliasAnalysis,
-                                      loopInfo))
+    if (!isDependenceInSameIteration(srcAccess, dstAccess, aliasAnalysis,
+                                     loopInfo))
       depMatrix.setState(srcAccess, dstAccess, DependenceState::provenFalse());
   }
 }
@@ -1230,8 +1239,8 @@ void MemDepAnalysisPass::processScop(Scop &scop, DependenceMatrix &depMatrix,
 /// \brief: Turns one dependence reported by LLVM's DependenceAnalysis into a
 /// matrix state.
 ///
-/// The analysis reports (predecessor, successor, iteration-distance), meaning
-/// the predecessor in iteration i has to go before the successor in iteration
+/// The analysis reports (source, destination, iteration-distance), meaning the
+/// source in iteration i has to go before the destination in iteration
 /// i + distance. Example: (ld, st, 1) means the ld in iteration i has to go
 /// before the st in iteration i + 1.
 ///
@@ -1244,6 +1253,8 @@ DependenceState toDependenceState(const std::unique_ptr<Dependence> &dep,
     return DependenceState::provenFalse();
 
   unsigned loopDepth = dep->getLevels();
+  // NOTE: this is only the innermost entry of the distance vector, i.e., the
+  // distance in the innermost loop that the two accesses share.
   std::optional<int64_t> distance = getDistance(dep.get());
 
   // When no distance is available (example: histogram)
@@ -1264,12 +1275,21 @@ DependenceState toDependenceState(const std::unique_ptr<Dependence> &dep,
   if (!distance)
     return DependenceState::unknown();
 
-  // A dependence in the other direction describes the pair the other way
-  // round, which is its own entry in the matrix: the successor runs ahead of
-  // the predecessor. This is a question about the whole direction vector,
-  // not the innermost entry, which is what isDirectionNegative() answers --
-  // it skips the leading `=` levels and reports whether the first level that
-  // differs runs backwards.
+  // A negative direction means that the destination accesses the address in an
+  // earlier iteration than the source. For example, in
+  //
+  //   for (int i = 0; i < n - 1; i++)
+  //     a[i] = c * a[i + 1];
+  //
+  // the load in iteration i reads the address that the store writes in
+  // iteration i + 1. The analysis reports (ld, st, 1), a real WAR dependence,
+  // but also (st, ld, -1). The latter is the same dependence seen from the
+  // other side. It already has its own entry in the matrix, so we rule it out
+  // here.
+  //
+  // isDirectionNegative() looks at the whole direction vector, and not only at
+  // the innermost entry: it skips the leading `=` levels and reports whether
+  // the first level that differs runs backwards.
   if (dep->isDirectionNegative())
     return DependenceState::provenFalse();
 
@@ -1284,8 +1304,17 @@ DependenceState toDependenceState(const std::unique_ptr<Dependence> &dep,
   // In general, a negative `distance` at this point means that some outer level
   // carries the dependence. The distance that matters is the one of that outer
   // level, which we do not report, so stay conservative.
-  if (*distance < 0)
+  if (*distance < 0) {
+    // NOTE: the direction of an outer level can also be unknown (`*`), so we
+    // can only check that it may be positive, not that it definitely is.
+    assert(llvm::any_of(llvm::seq(1u, loopDepth),
+                        [&](unsigned level) {
+                          return (dep->getDirection(level) &
+                                  Dependence::DVEntry::LT) != 0;
+                        }) &&
+           "a negative innermost distance must be carried by an outer level");
     return DependenceState::unknown();
+  }
 
   // At distance 0 the analysis tests positive in both directions, e.g. for
   //
@@ -1343,8 +1372,8 @@ void MemDepAnalysisPass::refineWithDependenceAnalysis(
       continue;
 
     std::unique_ptr<Dependence> dep =
-        dependenceAnalysis.depends(/* proceed */ srcAccess,
-                                   /* succeed */ dstAccess, true);
+        dependenceAnalysis.depends(/* source */ srcAccess,
+                                   /* destination */ dstAccess, true);
 
     DependenceState state = toDependenceState(dep, srcAccess, dstAccess);
     depMatrix.setState(srcAccess, dstAccess, state);
