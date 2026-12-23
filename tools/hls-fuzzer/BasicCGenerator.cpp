@@ -731,6 +731,28 @@ gen::BasicCGenerator::generateLocalVariableDeclarationStatement(
       });
 }
 
+std::optional<std::pair<ast::BreakStatement, gen::OpaqueContext>>
+gen::BasicCGenerator::generateBreakStatement(OpaqueContext &&context) {
+  if (typeSystem.discardBreakStatementOpaque(context) || !isInsideLoop() ||
+      !isDirectlyInsideIfElse())
+    return std::nullopt;
+
+  return generateWithDependencies<ast::BreakStatement>(
+      std::move(context), typeSystem.getBreakStatementTransferFns(),
+      ast::BreakStatement());
+}
+
+std::optional<std::pair<ast::ContinueStatement, gen::OpaqueContext>>
+gen::BasicCGenerator::generateContinueStatement(OpaqueContext &&context) {
+  if (typeSystem.discardContinueStatementOpaque(context) || !isInsideLoop() ||
+      !isDirectlyInsideIfElse())
+    return std::nullopt;
+
+  return generateWithDependencies<ast::ContinueStatement>(
+      std::move(context), typeSystem.getContinueStatementTransferFns(),
+      ast::ContinueStatement());
+}
+
 void gen::BasicCGenerator::initGenerators() {
   expressionGenerators.emplace_back(&BasicCGenerator::generateConstant,
                                     ast::Constant::Tag{});

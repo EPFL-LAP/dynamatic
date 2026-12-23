@@ -794,7 +794,7 @@ public:
 llvm::raw_ostream &operator<<(llvm::raw_ostream &os,
                               const BreakStatement &breakStatement);
 
-/// AST-Node representing a break statement.
+/// AST-Node representing a continue statement.
 class ContinueStatement {
 public:
   struct Tag {
