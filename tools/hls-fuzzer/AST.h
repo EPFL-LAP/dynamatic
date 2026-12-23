@@ -587,12 +587,15 @@ operator<<(llvm::raw_ostream &os,
 class StructuredForStatement;
 class IfElseStatement;
 class LocalVariableDeclarationStatement;
+class BreakStatement;
+class ContinueStatement;
 
 class Statement {
   using Variant =
       std::variant<ArrayAssignmentStatement, StructuredForStatement,
                    IfElseStatement, LocalVariableDeclarationStatement,
-                   ScalarAssignmentStatement>;
+                   ScalarAssignmentStatement, BreakStatement,
+                   ContinueStatement>;
 
 public:
   Statement() = default;
@@ -777,6 +780,32 @@ private:
 llvm::raw_ostream &
 operator<<(llvm::raw_ostream &os,
            const LocalVariableDeclarationStatement &localVariable);
+
+/// AST-Node representing a break statement.
+class BreakStatement {
+public:
+  struct Tag {
+    friend bool operator<(const Tag &, const Tag &) { return false; }
+  };
+
+  using SubElements = std::tuple<>;
+};
+
+llvm::raw_ostream &operator<<(llvm::raw_ostream &os,
+                              const BreakStatement &breakStatement);
+
+/// AST-Node representing a continue statement.
+class ContinueStatement {
+public:
+  struct Tag {
+    friend bool operator<(const Tag &, const Tag &) { return false; }
+  };
+
+  using SubElements = std::tuple<>;
+};
+
+llvm::raw_ostream &operator<<(llvm::raw_ostream &os,
+                              const ContinueStatement &continueStatement);
 
 /// AST-Node representing a scalar function parameter in C.
 class ScalarParameter {
