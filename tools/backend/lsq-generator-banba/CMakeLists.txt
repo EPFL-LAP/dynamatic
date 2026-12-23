@@ -40,6 +40,7 @@ add_mlir_library(BanbaDialect
 )
 
 target_include_directories(BanbaDialect PUBLIC
+  ${CIRCT_INCLUDE_DIRS}
   ${CMAKE_CURRENT_SOURCE_DIR}/dialect
   ${CMAKE_CURRENT_SOURCE_DIR}/passes
   # The generated files are written to the build folder
