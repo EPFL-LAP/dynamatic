@@ -27,9 +27,13 @@ config.test_source_root = os.path.dirname(__file__)
 # test_exec_root: The root path where tests should be run.
 config.test_exec_root = os.path.join(config.dynamatic_obj_root, "test")
 
+# Check exact depth and distance in MemDepAnalysis tests
+config.strict_dep_props = False
+
 config.substitutions.append(("%PATH%", config.environment["PATH"]))
 config.substitutions.append(("%shlibext", config.llvm_shlib_ext))
 config.substitutions.append(("%shlibdir", config.dynamatic_shlib_dir))
+config.substitutions.append(("%dep-props", "STRICT" if config.strict_dep_props else "RELAXED"))
 
 llvm_config.with_system_environment(["HOME", "INCLUDE", "LIB", "TMP", "TEMP"])
 
@@ -50,6 +54,10 @@ tools = ["dynamatic-opt", "hls-fuzzer", "hls-fuzzer-check-bitwidth",
                    command=f"rm -rf %t; mkdir %t; {config.dynamatic_tools_dir}/export-rtl %s %t {config.dynamatic_src_root}/data/rtl-config-vhdl.json --dynamatic-path {config.dynamatic_src_root} --hdl vhdl"),
          ToolSubst("%translate-llvm-to-std",
                    command=f"{config.llvm_tools_dir}/split-file %s %t; {config.dynamatic_tools_dir}/translate-llvm-to-std %t/test.ll -csource %t/test.c -function-name=test --dynamatic-path {config.dynamatic_src_root}"),
+         ToolSubst("%dynamatic-c-to-mlir",
+                   command=f"rm -rf %t; mkdir %t && cp '%s' '%t' && printf '%%s\\n' 'set-output-dir out' "
+                   f"'set-dynamatic-path {config.dynamatic_src_root}' 'set-src %t/%{{s:stem}}.c' compile "
+                   f"| {config.dynamatic_tools_dir}/dynamatic && cat '%t/out/comp/cf.mlir'"),
          ToolSubst("%dyn-clang-pragmas",
                    command=f"{config.llvm_tools_dir}/clang "
                    f"-fplugin={config.dynamatic_shlib_dir}/DynPragmasPlugin{config.llvm_shlib_ext} "
