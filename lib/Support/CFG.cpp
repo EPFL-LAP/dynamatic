@@ -662,7 +662,7 @@ static GIIDStatus isGIIDRec(
               [&](handshake::ConditionalBranchOp condBrOp) {
                 // The data operand or the condition operand must depend on the
                 // predecessor
-                return foldGIIDStatusAnd(recurse, condBrOp->getOperands());
+                return foldGIIDStatusOr(recurse, condBrOp->getOperands());
               })
           .Case<handshake::MergeOp, handshake::ControlMergeOp>([&](auto) {
             // The data input on the path must depend on the predecessor
@@ -675,7 +675,7 @@ static GIIDStatus isGIIDRec(
               return GIIDStatus::SUCCEED;
 
             // Otherwise, data inputs on the path must depend on the predecessor
-            return foldGIIDStatusAnd(recurse, defOp->getOperands());
+            return foldGIIDStatusAnd(recurse, muxOp.getDataOperands());
           })
           .Case<handshake::LoadOp>([&](handshake::LoadOp loadOp) {
             if (loadOp.getDataResult() != val)
