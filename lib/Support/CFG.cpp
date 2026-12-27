@@ -704,19 +704,30 @@ static GIIDStatus isGIIDRec(
                 handshake::OrIOp, handshake::ShLIOp, handshake::ShRUIOp,
                 handshake::ShRSIOp, handshake::SubIOp, handshake::TruncIOp,
                 handshake::XOrIOp, handshake::NotIOp, handshake::RemSIOp,
-                handshake::MaxSIOp, handshake::MaxUIOp, handshake::MinSIOp,
-                handshake::MinUIOp, handshake::MaximumFOp,
+                handshake::RemUIOp, handshake::MaxSIOp, handshake::MaxUIOp,
+                handshake::MinSIOp, handshake::MinUIOp, handshake::MaximumFOp,
                 handshake::MinimumFOp, handshake::AddFOp, handshake::CmpFOp,
                 handshake::DivFOp, handshake::MulFOp, handshake::SubFOp,
                 handshake::NegFOp, handshake::AbsFOp, handshake::ExtFOp,
-                handshake::TruncFOp>([&](auto) {
+                handshake::TruncFOp, handshake::SIToFPOp, handshake::UIToFPOp,
+                handshake::FPToSIOp, handshake::AbsIOp,
+                handshake::BitReverseOp>([&](auto) {
             // At least one operand must depend on the predecessor
             return foldGIIDStatusOr(recurse, defOp->getOperands());
           })
-          .Default([&](auto) {
-            // To err on the conservative side, produce the most terminating
-            // kind of failure on encoutering an unsupported operation
-            return GIIDStatus::FAIL_ON_PATH;
+          .Case<handshake::ConstantOp, handshake::SourceOp, handshake::InitOp>(
+              [&](auto) {
+                // The value does not come from the operands: a constant's
+                // operand only triggers it, and an init produces its first
+                // token on its own. Treat it as not depending on the
+                // predecessor.
+                return GIIDStatus::FAIL_ON_PATH;
+              })
+          .Default([&](auto) -> GIIDStatus {
+            // Treating an unsupported operation as a failure would keep the
+            // memory dependence and silently add an LSQ.
+            defOp->emitError() << "operation not supported by the GIID check";
+            llvm::report_fatal_error("unsupported operation in the GIID check");
           });
   seen[{&oprd, path}] = result;
   return result;
