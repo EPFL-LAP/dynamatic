@@ -21,8 +21,8 @@
 #include "mlir/IR/OperationSupport.h"
 #include "mlir/IR/Value.h"
 #include "mlir/Pass/Pass.h"
-#include "llvm/ADT/DenseSet.h"
 #include "llvm/ADT/Hashing.h"
+#include "llvm/ADT/SetVector.h"
 #include <map>
 #include <string>
 #include <unordered_set>
@@ -39,9 +39,12 @@ struct PlacementOperand {
 class SpeculationPlacements {
 private:
   OpOperand *speculator;
-  llvm::DenseSet<OpOperand *> saves;
-  llvm::DenseSet<OpOperand *> commits;
-  llvm::DenseSet<OpOperand *> saveCommits;
+  // The positions are kept in insertion order: the pass creates the units by
+  // iterating over them, and the order of a set of pointers would change
+  // between runs.
+  llvm::SetVector<OpOperand *> saves;
+  llvm::SetVector<OpOperand *> commits;
+  llvm::SetVector<OpOperand *> saveCommits;
 
   unsigned int speculatorFifoDepth;
   unsigned int saveCommitsFifoDepth;
@@ -90,9 +93,9 @@ public:
   /// Get the Placement instance that specifies the Speculator position
   OpOperand &getSpeculatorPlacement();
 
-  /// Get a set of the existing operation placements
+  /// Get a set of the existing operation placements, in insertion order
   template <typename T>
-  const llvm::DenseSet<OpOperand *> &getPlacements();
+  const llvm::SetVector<OpOperand *> &getPlacements();
 
   unsigned int getSpeculatorFifoDepth();
   void setSpeculatorFifoDepth(unsigned int depth);

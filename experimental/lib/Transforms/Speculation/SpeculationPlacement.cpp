@@ -54,11 +54,11 @@ bool SpeculationPlacements::containsSaveCommit(OpOperand &dstOpOperand) {
 }
 
 void SpeculationPlacements::eraseSave(OpOperand &dstOpOperand) {
-  this->saves.erase(&dstOpOperand);
+  this->saves.remove(&dstOpOperand);
 }
 
 void SpeculationPlacements::eraseCommit(OpOperand &dstOpOperand) {
-  this->commits.erase(&dstOpOperand);
+  this->commits.remove(&dstOpOperand);
 }
 
 OpOperand &SpeculationPlacements::getSpeculatorPlacement() {
@@ -66,19 +66,19 @@ OpOperand &SpeculationPlacements::getSpeculatorPlacement() {
 }
 
 template <>
-const llvm::DenseSet<OpOperand *> &
+const llvm::SetVector<OpOperand *> &
 SpeculationPlacements::getPlacements<handshake::SpecSaveOp>() {
   return this->saves;
 }
 
 template <>
-const llvm::DenseSet<OpOperand *> &
+const llvm::SetVector<OpOperand *> &
 SpeculationPlacements::getPlacements<handshake::SpecCommitOp>() {
   return this->commits;
 }
 
 template <>
-const llvm::DenseSet<OpOperand *> &
+const llvm::SetVector<OpOperand *> &
 SpeculationPlacements::getPlacements<handshake::SpecSaveCommitOp>() {
   return this->saveCommits;
 }
