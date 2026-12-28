@@ -162,44 +162,67 @@ def _get_flopoco_expression_from_predicate(predicate, unordered_sig, xeqy_sig):
 def _get_vivado_signals():
     return f"""
   signal alu_opcode : std_logic_vector(4 downto 0);
+  signal ip_result : std_logic_vector(0 downto 0);
 """
 
 
 def _get_vivado_body(predicate):
-    predicate_code = _get_vivado_code_from_predicate(predicate)
+    opcode, is_complemented = _get_vivado_operation_from_predicate(predicate)
+    result = "not ip_result(0)" if is_complemented else "ip_result(0)"
     return f"""
       -- Predicate: {predicate}
-      alu_opcode <= {predicate_code};
+      alu_opcode <= "{opcode}";
       array_RAM_fcmp_32ns_32ns_1_2_1_u1 : entity work.cmpf_vitis_hls_wrapper
-        generic map(
-          ID         => 1,
-          NUM_STAGE  => 2,
-          din0_WIDTH => 32,
-          din1_WIDTH => 32,
-          dout_WIDTH => 1)
         port map(
           clk     => clk,
           reset   => rst,
           din0    => lhs,
           din1    => rhs,
-          ce      => oehb_ready,
+          ce      => valid_buffer_ready,
           opcode  => alu_opcode,
-          dout(0) => result(0)
+          dout    => ip_result
         );
+
+      result(0) <= {result};
     """
 
 
-def _get_vivado_code_from_predicate(predicate):
-    codes = {
-        "oeq": "00001",
-        "ogt": "00010",
-        "oge": "00011",
-        "olt": "00100",
-        "ole": "00101",
-        "one": "00110",
-        "uno": "01000",
+def _get_vivado_operation_from_predicate(predicate):
+    """
+    Returns the opcode of the comparison that the Vivado IP core computes for
+    `predicate`, and whether the result of the core is complemented. Raises an
+    error for the predicates "one" and "ueq", which the core cannot compute.
+    """
+    # The 14 predicates are 7 pairs of complementary predicates: "olt"/"uge",
+    # "ole"/"ugt", "ogt"/"ule", "oge"/"ult", "oeq"/"une", "ord"/"uno", and
+    # "one"/"ueq". A core computes one operation, and it has 7 of them: the
+    # ordered comparisons "olt", "ole", "ogt", "oge", and "oeq" (false when an
+    # operand is NaN), "une", and "uno" (both true when an operand is NaN).
+    # They cover the pair "oeq"/"une" twice and the pair "one"/"ueq" not at
+    # all. A predicate that the core does not have is the complement of the
+    # other predicate of its pair, except "one" and "ueq": they need two
+    # results (e.g., "one" is "une" and not "uno"), so a second core or a NaN
+    # check on the operands.
+
+    # Opcodes of cmpf_vitis_hls_wrapper
+    oeq, ogt, oge, olt, ole, une, uno = (
+        "00001", "00010", "00011", "00100", "00101", "00110", "01000")
+    operations = {
+        # predicate: (opcode, is_complemented)
+        "oeq": (oeq, False),
+        "ogt": (ogt, False),
+        "oge": (oge, False),
+        "olt": (olt, False),
+        "ole": (ole, False),
+        "ord": (uno, True),
+        "ugt": (ole, True),
+        "uge": (olt, True),
+        "ult": (oge, True),
+        "ule": (ogt, True),
+        "une": (une, False),
+        "uno": (uno, False),
     }
-    if predicate not in codes:
+    if predicate not in operations:
         raise ValueError(f"Unsupported vivado predicate: {predicate}")
 
-    return f"\"{codes[predicate]}\""
+    return operations[predicate]
