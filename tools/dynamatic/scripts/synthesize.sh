@@ -12,6 +12,7 @@ OUTPUT_DIR=$2
 KERNEL_NAME=$3
 FULL_CLOCK=$4
 HALF_CLOCK=$5
+VIVADO_PATH=$6
 
 # Generated directories/files
 SYNTH_DIR="$OUTPUT_DIR/synth"
@@ -100,7 +101,18 @@ set_property HD.CLK_SRC BUFGCTRL_X0Y0 [get_ports clk]
 #set_output_delay 0 -clock CLK [all_outputs]" > "$F_PERIOD"
 
 echo_info "Created synthesis scripts"
-echo_info "Launching Vivado synthesis"
+
+# The Vivado of set-vivado-path, or else the one in the path (e.g., when the
+# path was not set and the default does not exist)
+if [ -x "$VIVADO_PATH/bin/vivado" ]; then
+  VIVADO="$VIVADO_PATH/bin/vivado"
+else
+  VIVADO="$(command -v vivado)"
+  [ -n "$VIVADO" ]
+  exit_on_fail "No Vivado found: '$VIVADO_PATH' has no bin/vivado, and vivado is not in the path.
+  - Give the directory of the Vivado installation that holds settings64.sh: set-vivado-path <path of Vivado> (e.g., /tools/Xilinx/Vivado/2024.2)"
+fi
+echo_info "Launching Vivado synthesis with $VIVADO"
 cd "$SYNTH_DIR"
-vivado -mode tcl -source "$F_SCRIPT" > "$F_REPORT"
+"$VIVADO" -mode tcl -source "$F_SCRIPT" > "$F_REPORT"
 exit_on_fail "Logic synthesis failed" "Logic synthesis succeeded"
