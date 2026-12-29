@@ -57,8 +57,7 @@ begin
         R => ip_rhs
     );
   operator : entity work.FPComparator_32bit(arch)
-  port map (clk => clk,
-        ce => '1',
+  port map (
         X => ip_lhs,
         Y => ip_rhs,
         unordered => unordered,
@@ -94,33 +93,20 @@ entity cmpf_double_precision is
     lhs_ready    : out std_logic;
     rhs_ready    : out std_logic
   );
-end cmpf_double_precision;
+end entity;
 
 architecture arch of cmpf_double_precision is
-  signal join_valid : std_logic;
-	signal buff_valid, oehb_valid, oehb_ready : std_logic;
-	signal oehb_dataOut, oehb_datain : std_logic_vector(0 downto 0);
   signal ip_lhs : std_logic_vector(64 + 1 downto 0);
   signal ip_rhs : std_logic_vector(64 + 1 downto 0);
 begin
-
- oehb : entity work.oehb_dataless(arch)
-  port map(
-    clk        => clk,
-    rst        => rst,
-    ins_valid  => buff_valid,
-    outs_ready => result_ready,
-    outs_valid => result_valid,
-    ins_ready  => oehb_ready
-  );
   join_inputs : entity work.join_type(arch) generic map(2)
     port map(
       -- inputs
       ins_valid(0) => lhs_valid,
       ins_valid(1) => rhs_valid,
-      outs_ready   => oehb_ready,
+      outs_ready   => result_ready,
       -- outputs
-      outs_valid   => buff_valid,
+      outs_valid   => result_valid,
       ins_ready(0) => lhs_ready,
       ins_ready(1) => rhs_ready
     );
@@ -141,8 +127,7 @@ begin
         R => ip_rhs
     );
   operator : entity work.FPComparator_64bit(arch)
-  port map (clk => clk,
-        ce => oehb_ready,
+  port map (
         X => ip_lhs,
         Y => ip_rhs,
         unordered => unordered,

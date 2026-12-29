@@ -21,7 +21,7 @@ entity subf_single_precision is
 end entity;
 
 architecture arch of subf_single_precision is
-  constant latency : integer := 9;
+  constant latency : integer := 5;
   signal join_valid : std_logic;
   signal buff_valid, oehb_valid, oehb_ready : std_logic;
 
@@ -85,10 +85,14 @@ begin
       R => result
     );
 
-  operator : entity work.FloatingPointAdder(arch)
+  operator : entity work.FloatingPointAdder_32_3_478000(arch)
     port map(
       clk => clk,
-      ce => oehb_ready,
+      ce_1 => oehb_ready,
+      ce_2 => oehb_ready,
+      ce_3 => oehb_ready,
+      ce_4 => oehb_ready,
+      ce_5 => oehb_ready,
       X => ip_lhs,
       Y => ip_rhs,
       R => ip_result
@@ -118,7 +122,7 @@ entity subf_double_precision is
 end entity;
 
 architecture arch of subf_double_precision is
-  constant latency : integer := 12;
+  constant latency : integer := 7;
   signal join_valid : std_logic;
   signal buff_valid, oehb_valid, oehb_ready : std_logic;
 
@@ -181,10 +185,16 @@ begin
       R => result
     );
 
-  operator : entity work.FloatingPointAdder_64bit(arch)
+  operator : entity work.FloatingPointAdder_64_3_625000(arch)
     port map(
       clk => clk,
-      ce => oehb_ready,
+      ce_1 => oehb_ready,
+      ce_2 => oehb_ready,
+      ce_3 => oehb_ready,
+      ce_4 => oehb_ready,
+      ce_5 => oehb_ready,
+      ce_6 => oehb_ready,
+      ce_7 => oehb_ready,
       X => ip_lhs,
       Y => ip_rhs,
       R => ip_result
