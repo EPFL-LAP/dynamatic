@@ -33,6 +33,18 @@ class InputFlag(Enum):
     ALL = "all"
 
 
+def find_vivado(vivado_path):
+    """
+    Returns the Vivado executable: the one of `vivado_path` (the path that
+    set-vivado-path gives), or else the one in the path; None if neither
+    exists.
+    """
+    vivado = os.path.join(vivado_path, "bin", "vivado")
+    if os.access(vivado, os.X_OK):
+        return vivado
+    return shutil.which("vivado")
+
+
 def run_command(command, power_analysis_dir):
     report = os.path.join(power_analysis_dir, "report.txt")
     ret = os.system(command + f" >> {report}")
@@ -43,8 +55,15 @@ def run_command(command, power_analysis_dir):
 ################################################################
 
 
-def main(output_dir, kernel_name, clock_period):
+def main(output_dir, kernel_name, clock_period, vivado_path):
     print("[INFO] Running power estimation")
+
+    vivado = find_vivado(vivado_path)
+    if vivado is None:
+        print(f"""[ERROR] No Vivado found: '{vivado_path}' has no bin/vivado, and vivado is not in the path.
+  - Give the directory of the Vivado installation that holds settings64.sh: set-vivado-path <path of Vivado> (e.g., /tools/Xilinx/Vivado/2024.2)""")
+        return
+    print(f"[INFO] Using {vivado}")
 
     date = get_date()
 
@@ -76,7 +95,6 @@ def main(output_dir, kernel_name, clock_period):
         substitute_dict=xdc_dict,
         target_path=period_xdc_file
     )
-
 
     # Get all the input files
     # As a list of imports for simulation.do
@@ -135,7 +153,7 @@ def main(output_dir, kernel_name, clock_period):
               "to improve switching activity annotation for power estimation")
 
         # Run the synthesis flow
-        synthesis_command = f"cd {power_analysis_dir}; vivado -mode batch -source synthesis.tcl"
+        synthesis_command = f"cd {power_analysis_dir}; {vivado} -mode batch -source synthesis.tcl"
         if run_command(synthesis_command, power_analysis_dir):
             print("[INFO] Synthesis succeeded")
         else:
@@ -203,7 +221,7 @@ def main(output_dir, kernel_name, clock_period):
     # Generate and run the report_power tcl script
     report_power_cmd = (
         f"cd {power_analysis_dir};" +
-        f"vivado -mode batch -source {report_power_script}"
+        f"{vivado} -mode batch -source {report_power_script}"
     )
     run_command(report_power_cmd, power_analysis_dir)
     if run_command(report_power_cmd, power_analysis_dir):
@@ -217,7 +235,8 @@ if __name__ == "__main__":
     p.add_argument("--output_dir", required=True, help="Output folder")
     p.add_argument("--kernel_name", required=True, help="Name of kernel ")
     p.add_argument("--cp", type=float, required=True, help="Clock period for synthesis")
+    p.add_argument("--vivado_path", required=True, help="Installation directory of Vivado")
 
     args = p.parse_args()
 
-    main(args.output_dir, args.kernel_name, args.cp)
+    main(args.output_dir, args.kernel_name, args.cp, args.vivado_path)

@@ -6,7 +6,7 @@ This document provides an overview of the different commands available in the Dy
 ## Dynamatic Shell Commands
 - `help`: Display list of commands.
 - `set-dynamatic-path <path>`: Set the path of the root (top-level) directory of Dynamatic, so that it can locate various scripts it needs to function. This is not necessary if you run Dynamatic from said directory.
-- `set-vivado-path <path>`: Set the path to the installation directory of Vivado.
+- `set-vivado-path <path>`: Set the path to the installation directory of Vivado. `simulate`, `synthesize`, and `estimate-power` use this Vivado; `synthesize` and `estimate-power` use the one in the `PATH` when the directory has no `bin/vivado`.
 - `set-polygeist-path <path>`: Sets the path to the Polygeist installation directory.
 - `set-fp-units-generator <flopoco|vivado>`: Choose which floating point unit generator to use. See [this section](OptimizationsAndDirectives.md#floating-point-ips) for more information.
 - `set-clock-period <clk>`: Sets the target clock period in nanoseconds.

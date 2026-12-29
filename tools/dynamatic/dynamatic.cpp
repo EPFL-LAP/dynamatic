@@ -949,7 +949,7 @@ CommandResult Synthesize::execute(CommandArguments &args) {
 
   return execCmd(script, state.dynamaticPath, state.getOutputDir(),
                  state.getKernelName(), floatToString(state.targetCP, 3),
-                 floatToString(state.targetCP / 2, 3));
+                 floatToString(state.targetCP / 2, 3), state.vivadoPath);
 }
 
 CommandResult EstimatePower::execute(CommandArguments &args) {
@@ -965,7 +965,8 @@ CommandResult EstimatePower::execute(CommandArguments &args) {
     "python", script,
     "--output_dir", state.getOutputDir(),
     "--kernel_name", state.getKernelName(),
-    "--cp", floatToString(state.targetCP, 3)
+    "--cp", floatToString(state.targetCP, 3),
+    "--vivado_path", state.vivadoPath
   );
   // clang-format on
 }
