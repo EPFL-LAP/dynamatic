@@ -110,16 +110,15 @@ proc outportDelay {dst} {
 BITWIDTHS = [1, 2, 4, 8, 16, 32, 64]
 
 
-def rtl_ports(ports, width):
+def rtl_ports(ports):
     """Returns the ports of the entity `unit` that export-rtl writes for the
     one-unit function, without the clock and the reset, as (name, is input,
     width) tuples, with width 0 for a single-bit handshake signal.
 
-    `ports` holds the roles of the function's data ports, as
-    unit-characterization-gen writes them: a data port has `width` bits, a
-    condition 1. export-rtl turns a data channel `x` into the signals `x`,
-    `x_valid`, and `x_ready` (`x_ready` going the other way), and the control
-    channels `start` and `end` into the last two only.
+    `ports` holds the roles and widths of the function's data ports, as
+    unit-characterization-gen writes them. export-rtl turns a data channel `x`
+    into the signals `x`, `x_valid`, and `x_ready` (`x_ready` going the other
+    way), and the control channels `start` and `end` into the last two only.
     """
     result = []
 
@@ -131,7 +130,7 @@ def rtl_ports(ports, width):
 
     for direction, is_input, control in (("inputs", True, "start"), ("outputs", False, "end")):
         for port in ports[direction]:
-            channel(port["name"], is_input, width if port["role"] == "data" else 1)
+            channel(port["name"], is_input, port["width"])
         channel(control, is_input, 0)
     return result
 
@@ -208,10 +207,10 @@ def delay_classes(ports):
 
     Example: for a mux, `ports` is
 
-      {"inputs":  [{"name": "index", "role": "condition"},
-                   {"name": "ins_0", "role": "data"},
-                   {"name": "ins_1", "role": "data"}],
-       "outputs": [{"name": "outs", "role": "data"}]}
+      {"inputs":  [{"name": "index", "role": "condition", "width": 1},
+                   {"name": "ins_0", "role": "data", "width": 32},
+                   {"name": "ins_1", "role": "data", "width": 32}],
+       "outputs": [{"name": "outs", "role": "data", "width": 32}]}
 
     and the result is
 
@@ -253,21 +252,29 @@ def delay_classes(ports):
     # clang-format on
 
 
-def write_vivado_script(args, hdl_dir, classes, is_pipelined, delays_json, path):
+def write_vivado_script(args, hdl_dir, classes, uses_vivado_ip, delays_json, path):
     """Writes the Vivado script that places and routes the entity `top` (in
     `hdl_dir`) out of context under the clock, and writes the delay of each
     class of `classes` (see delay_classes) that has ports at both ends to
     `delays_json`, -1 for a class without any path between them.
 
-    For a pipelined unit (`is_pipelined`), it also writes the port delays of
-    the data ports that the timing file models: `inport`, from the data inputs
-    to the first registers inside the unit, and `outport`, from the last
-    registers inside the unit to the data outputs.
+    For a pipelined unit, recognized by its data class having no path, it
+    also writes the port delays of the data ports that the timing file models:
+    `inport`, from the data inputs to the first registers inside the unit, and
+    `outport`, from the last registers inside the unit to the data outputs.
+
+    A unit that uses the Vivado floating-point IP cores (`uses_vivado_ip`) has
+    them created as in tools/dynamatic/scripts/synthesize.sh.
     """
     xdc = hdl_dir / "period.xdc"
     xdc.write_text(f"create_clock -name clk -period {args.clock_period} [get_ports clk]\n")
     lines = [
+        f"set_part {args.part}",
         f"foreach f [glob {hdl_dir}/*.vhd] {{ read_vhdl -vhdl2008 $f }}",
+        *([f"set fpo_ver 7.1"]
+          + [f"source {f}" for f in sorted((args.dynamatic_dir / "tools/backend/vivado-ip/ip-cores")
+                                           .glob("*.tcl"))]
+          if uses_vivado_ip else []),
         f"read_xdc {xdc}",
         f"synth_design -top top -part {args.part} -mode out_of_context",
         "opt_design",
@@ -286,10 +293,13 @@ def write_vivado_script(args, hdl_dir, classes, is_pipelined, delays_json, path)
             continue
         lines.append(f'lappend entries "\\"{class_name}\\": [pathDelay {{{" ".join(src)}}} '
                      f'{{{" ".join(dst)}}}]"')
-    if is_pipelined:
-        data_ins, data_outs = classes["data"]
-        lines.append(f'lappend entries "\\"inport\\": [inportDelay {{{" ".join(data_ins)}}}]"')
-        lines.append(f'lappend entries "\\"outport\\": [outportDelay {{{" ".join(data_outs)}}}]"')
+    data_ins, data_outs = classes["data"]
+    lines += [
+        f'if {{[pathDelay {{{" ".join(data_ins)}}} {{{" ".join(data_outs)}}}] < 0}} {{',
+        f'  lappend entries "\\"inport\\": [inportDelay {{{" ".join(data_ins)}}}]"',
+        f'  lappend entries "\\"outport\\": [outportDelay {{{" ".join(data_outs)}}}]"',
+        "}",
+    ]
     # The measurements are written to `delays_json` as one JSON object, e.g.,
     # for addi at 32 bits (VD has ports at both ends, but no path):
     # `{"data": 1.284, "valid": 0.365, "ready": 0.474, "VR": 0.365, "VD": -1}`
@@ -301,32 +311,13 @@ def write_vivado_script(args, hdl_dir, classes, is_pipelined, delays_json, path)
     path.write_text("\n".join(lines) + "\n")
 
 
-def get_latency(timing, unit_name):
-    """Returns the latency of `unit_name` in the timing file `timing`, or 0 for
-    a unit that is not pipelined.
-
-    The latency of a unit is nested by path, bitwidth, and clock period, e.g.,
-    `{"0": {"64": {"1.0": 4.0}}}` for muli. A pipelined unit must have a single
-    latency, as the RTL is generated for one.
-    """
-    def leaves(value):
-        if not isinstance(value, dict):
-            return [value]
-        return [leaf for nested in value.values() for leaf in leaves(nested)]
-
-    latencies = set(leaves(timing.get(unit_name, {}).get("latency", {}))) - {0.0}
-    if len(latencies) > 1:
-        raise RuntimeError(f"{unit_name} has several latencies in the timing file: "
-                           f"{sorted(latencies)}")
-    return int(latencies.pop()) if latencies else 0
-
-
-def characterize_point(args, unit_name, width, latency):
-    """Characterizes `unit_name` for one bitwidth, with its RTL generated for
-    `latency` (0 for a unit that is not pipelined); returns the delays of its
+def characterize_point(args, unit_name, timing_key, width):
+    """Characterizes `unit_name` for one bitwidth; returns the delays of its
     classes, with None for a class without any path.
 
-    A pipelined unit has no path through it for the classes whose paths cross
+    As in the flow, the latency of a pipelined unit, and the internal delay of
+    a floating-point unit, come from the timing file for the clock period. A
+    pipelined unit has no path through it for the classes whose paths cross
     its pipeline (e.g., data), so they get None, like any class without a path.
     Instead, its data port delays are returned as the classes `inport` and
     `outport` (see write_vivado_script).
@@ -343,10 +334,11 @@ def characterize_point(args, unit_name, width, latency):
 
     bin_dir = args.dynamatic_dir / "bin"
     run([bin_dir / "unit-characterization-gen", unit_name, str(width), point_dir,
-         *([f"--latency={latency}"] if latency else [])],
-        "unit-characterization-gen.log")
+         f"--fpu-impl={args.fpu_impl}"], "unit-characterization-gen.log")
     with open(point_dir / "hw.mlir", "w") as f:
-        if subprocess.run([bin_dir / "dynamatic-opt", point_dir / "unit.mlir",
+        set_attributes = (f"--handshake-set-unit-impl-attr=target-period={args.clock_period} "
+                          f"timing-models={args.timing_file} impl={args.fpu_impl}")
+        if subprocess.run([bin_dir / "dynamatic-opt", point_dir / "unit.mlir", set_attributes,
                            "--lower-handshake-to-hw"], stdout=f, cwd=point_dir).returncode:
             raise RuntimeError(f"{unit_name} ({width} bits): lowering to HW failed")
     run([bin_dir / "export-rtl", point_dir / "hw.mlir", hdl_dir,
@@ -354,15 +346,15 @@ def characterize_point(args, unit_name, width, latency):
          args.dynamatic_dir, "--hdl", "vhdl"], "export-rtl.log")
 
     ports = json.loads((point_dir / "ports.json").read_text())
-    write_top(rtl_ports(ports, width), hdl_dir / "top.vhd")
+    write_top(rtl_ports(ports), hdl_dir / "top.vhd")
     classes = delay_classes(ports)
-    write_vivado_script(args, hdl_dir, classes, latency > 0, point_dir / "delays.json",
-                        point_dir / "vivado.tcl")
+    write_vivado_script(args, hdl_dir, classes, timing_key.endswith(".vivado"),
+                        point_dir / "delays.json", point_dir / "vivado.tcl")
     run([args.vivado, "-mode", "batch", "-nojournal", "-source", point_dir / "vivado.tcl"],
         "vivado.log")
     # A class that was not measured, or without a path, has no delay.
     delays = json.loads((point_dir / "delays.json").read_text())
-    measured = list(classes) + (["inport", "outport"] if latency else [])
+    measured = list(classes) + [port for port in ("inport", "outport") if port in delays]
     return {class_name: (round(delays[class_name], 3) if delays.get(class_name, -1) >= 0
                          else None)
             for class_name in measured}
@@ -408,6 +400,8 @@ def main():
     parser.add_argument("--vivado", default="vivado", help="Vivado executable")
     parser.add_argument("--part", default="xc7k160tfbg484-2")
     parser.add_argument("--clock-period", type=float, default=4.0, help="in ns")
+    parser.add_argument("--fpu-impl", default="vivado", choices=["vivado", "flopoco"],
+                        help="implementation of the floating-point units")
     parser.add_argument("--units", nargs="*", help="units to characterize (default: all "
                         "that unit-characterization-gen --list prints)")
     parser.add_argument("--bitwidths", nargs="*", type=int, default=BITWIDTHS)
@@ -427,22 +421,44 @@ def main():
         sys.exit(f"error: cannot run {args.vivado}")
     args.vivado_version = version.stdout.split()[1]
 
-    supported = subprocess.run([args.dynamatic_dir / "bin/unit-characterization-gen", "--list"],
-                               capture_output=True, text=True, check=True).stdout.split()
-    args.units = args.units or supported
+    # Each line holds a unit, the key of its timing model, and its bitwidths,
+    # e.g., `handshake.addf handshake.addf.vivado 32`.
+    listing = subprocess.run([args.dynamatic_dir / "bin/unit-characterization-gen", "--list",
+                              f"--fpu-impl={args.fpu_impl}"],
+                             capture_output=True, text=True, check=True).stdout
+    supported = {}
+    for line in listing.splitlines():
+        unit_name, timing_key, widths = line.split()
+        supported[unit_name] = (timing_key, [int(w) for w in widths.split(",")])
+    args.units = args.units or list(supported)
     if unsupported := [u for u in args.units if u not in supported]:
         sys.exit(f"error: unsupported units: {' '.join(unsupported)}")
+    # The flow can only use a unit for the bitwidths that its latency in the
+    # timing file covers, e.g., up to 32 bits for `{"0": {"32": {...}}}`.
     timing = json.loads(args.timing_file.read_text())
-    latencies = {u: get_latency(timing, u) for u in args.units}
-    points = [(u, w) for u in args.units for w in args.bitwidths]
+
+    def max_bitwidth(timing_key):
+        latency = timing.get(timing_key, {}).get("latency", {}).get("0", {})
+        return max((int(w) for w in latency), default=0)
+
+    points, skipped = [], []
+    for u in args.units:
+        for w in args.bitwidths:
+            if w not in supported[u][1]:
+                continue
+            (points if w <= max_bitwidth(supported[u][0]) else skipped).append((u, w))
+    if skipped:
+        print("skipped, as the latency in the timing file does not cover them: "
+              + ", ".join(f"{u} ({w} bits)" for u, w in skipped))
     results, failures = {}, []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        futures = {pool.submit(characterize_point, args, u, w, latencies[u]): (u, w)
+        futures = {pool.submit(characterize_point, args, u, supported[u][0], w): (u, w)
                    for u, w in points}
         for future, (unit_name, width) in futures.items():
+            timing_key = supported[unit_name][0]
             try:
-                results.setdefault(unit_name, {})[width] = future.result()
-                print(f"{unit_name} {width}: {results[unit_name][width]}")
+                results.setdefault(timing_key, {})[width] = future.result()
+                print(f"{timing_key} {width}: {results[timing_key][width]}")
             except Exception as error:
                 failures.append(str(error))
     if failures:
