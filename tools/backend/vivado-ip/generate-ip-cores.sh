@@ -19,6 +19,14 @@
 # writes stay there; the simulation script (simulate.sh) gives the directory of
 # the simulation libraries, build/vivado-ip/modelsim-lib, to hls-verifier.
 
+if [[ $# -ne 1 ]]; then
+  echo "Usage: tools/backend/vivado-ip/generate-ip-cores.sh <path of Vivado>
+  - <path of Vivado>: the directory of the Vivado installation that holds settings64.sh and bin/vivado (e.g., /tools/Xilinx/Vivado/2024.2)
+  - The commands of ModelSim/Questa (vlib, vmap, vcom, and vlog) must be in the path.
+  - Instructions: section 7 of docs/UserGuide/AdvancedBuild.md
+  - Online: https://epfl-lap.github.io/dynamatic/UserGuide/AdvancedBuild.html#7-vivado-floating-point-ip-cores"
+  exit 1
+fi
 VIVADO_PATH=$1
 
 # Directory of this script
@@ -30,7 +38,8 @@ OUTPUT_DIR="$SCRIPT_DIR/../../../build/vivado-ip"
 # the floating-point IP and of the Xilinx primitives
 VIVADO="$VIVADO_PATH/bin/vivado"
 if [[ ! -x "$VIVADO" ]]; then
-  echo "$VIVADO_PATH is not a Vivado installation: no executable bin/vivado"
+  echo "'$VIVADO_PATH' is not a Vivado installation: it has no executable bin/vivado.
+  - Give the directory that holds settings64.sh and bin/vivado (e.g., /tools/Xilinx/Vivado/2024.2)."
   exit 1
 fi
 for REQUIRED_DIR in data/ip/xilinx/floating_point_v7_1 data/vhdl/src/unisims; do
