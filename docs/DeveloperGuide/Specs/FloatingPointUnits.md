@@ -92,6 +92,27 @@ For more information related to timing information, please refer to [this markdo
 
 **IMPORTANT**: The files used for simulation of the Vivado IPs are specified in VHDL for Modelsim. Hence, when simulating the Verilog modules, the core IP function is specified in VHDL. Hence, there is a mixed-language (VHDL and Verilog) simulation.
 
+### FloPoCo Cores for a 4 ns Clock
+
+The FloPoCo cores are generated with FloPoCo 5.0.0 for Kintex7, with `writeEnable=1` (one clock enable per pipeline stage, which the handshake wrapper uses to stall the pipeline), e.g.:
+```
+flopoco target=Kintex7 frequency=300 writeEnable=1 FPAdd wE=8 wF=23
+```
+
+FloPoCo's `frequency` is a target for FloPoCo's own delay model, not a guarantee: after place and route, cores generated for 250 MHz do not all meet 4 ns. The model is optimistic for the 64-bit operators, and for the divider, whose digit-selection table Vivado maps to a block RAM with a slow clock-to-output delay. Each core therefore has its own `frequency`: the setting with the lowest latency that meets 4 ns after place and route, with some slack for the placement inside a circuit (measured with the core alone between registers, out of context on xc7k160tfbg484-2, with Vivado 2025.2.1):
+
+| Unit | `frequency` (MHz) | Latency (cycles) | Slack at 4 ns (ns) |
+|------|------|------|------|
+| add, 32 bits | 300 | 5 | 0.522 |
+| add, 64 bits | 350 | 7 | 0.375 |
+| mul, 32 bits | 350 | 3 | 0.311 |
+| mul, 64 bits | 350 | 3 | 0.247 |
+| div, 32 bits | 500 | 15 | 0.451 |
+| div, 64 bits | 600 | 44 | 0.096 |
+| cmp, 32 and 64 bits | 0 | 0 | 1.5 |
+
+With `frequency=0`, FloPoCo generates a combinational core without a clock port, which the `cmpf` wrappers expect.
+
 ## Performance comparison : FloPoCo vs Vivado
 
 This section presents some reference side-by-side comparisons of operating frequency and ressource usage for common 32-bit operators, between FloPoCo and Vivado.. All the data presented was obtained by perfoming a place and route in Vivado 2019.1 and using the provided timing and utilsiation reports.

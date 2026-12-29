@@ -688,10 +688,10 @@ TEST_F(IIMonitorFixture, nestedHighLatency) {
 
   EXPECT_EQ(innerIt->iterations, 20 * 5);
   EXPECT_EQ(innerIt->activations, 20);
-  // The addf takes 6 cycles: a typical interval below that would mean
+  // The addf takes 5 cycles: a typical interval below that would mean
   // intervals bridging two activations leaked into the measurement; one
   // above it, that the loop did not actually pace on the addf.
-  EXPECT_EQ(innerIt->medianII, 6.0);
+  EXPECT_EQ(innerIt->medianII, 5.0);
 
   EXPECT_EQ(outerIt->iterations, 20);
   EXPECT_EQ(outerIt->activations, 1);
