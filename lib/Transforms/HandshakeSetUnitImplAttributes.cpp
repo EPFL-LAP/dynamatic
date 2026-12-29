@@ -7,6 +7,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "dynamatic/Support/TimingModels.h"
+#include "llvm/Support/FormatVariadic.h"
 
 // [START Boilerplate code for the MLIR pass]
 #include "dynamatic/Transforms/Passes.h" // IWYU pragma: keep
@@ -66,6 +67,14 @@ struct HandshakeSetUnitImplAttributesPass
       // [START mark the internal delay of the FPU units]
       if (succeeded(timingDB.getInternalCombinationalDelay(
               fpuImplInterfaceOp, SignalType::DATA, delay, targetCP))) {
+        // The timing database falls back to the fastest variant of the unit
+        // when none meets the clock period.
+        if (delay > targetCP)
+          fpuImplInterfaceOp->emitWarning(llvm::formatv(
+              "no {0} implementation of this unit meets the clock period "
+              "({1:F2} ns); the fastest one (internal delay {2:F2} ns) is "
+              "used, so the circuit cannot meet the clock period",
+              stringifyEnum(impl), static_cast<double>(targetCP), delay));
         std::string delayStr = std::to_string(delay);
         std::replace(delayStr.begin(), delayStr.end(), '.', '_');
         fpuImplInterfaceOp.setInternalDelay(delayStr);
