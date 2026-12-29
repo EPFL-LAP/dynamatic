@@ -41,6 +41,13 @@ config.excludes = ["CMakeLists.txt", "README.md"]
 # Tweak the PATH to include the tools dir.
 llvm_config.with_environment("PATH", config.llvm_tools_dir, append_path=True)
 
+# The generators of the RTL configurations call `python`: use the virtual
+# environment that CMake creates, as write-hdl.sh does, rather than whatever
+# `python` the environment has (if any).
+llvm_config.with_environment(
+    "PATH", os.path.join(config.dynamatic_obj_root, "python3-venv", "bin"),
+    append_path=True)
+
 tool_dirs = [config.dynamatic_tools_dir,
              config.mlir_tools_dir, config.llvm_tools_dir]
 tools = ["dynamatic-opt", "hls-fuzzer", "hls-fuzzer-check-bitwidth",
