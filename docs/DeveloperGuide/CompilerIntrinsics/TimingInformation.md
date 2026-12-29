@@ -1,5 +1,5 @@
 # Timing Information and its handling in Dynamatic
-This document explains how Dynamatic stores and uses timing information for hardware operators, providing both conceptual understanding and implementation guidance.
+This document explains how Dynamatic stores and uses timing information for hardware operators, providing both conceptual understanding and implementation guidance. How the delays are measured is described in [Timing Characterization](../Specs/TimingCharacterization.md).
 
 ## What is Timing Information?
 Each operator in a hardware circuit is characterized by two fundamental timing properties:
@@ -93,7 +93,7 @@ The delays dictionary is structured as follows:
 
 The inport and outport dictionaries follow the same structure as the delays dictionary, capturing combinational delays between ports and registers instead of port-to-port paths.
 
-The delay information can be computed using a [characterization script](https://github.com/EPFL-LAP/dynamatic/tree/main/tools/backend/synth-characterization/run-characterization.py). More information about the script are present in [this doc](../Specs/TimingCharacterization.md).
+The delays are computed with a [characterization script](https://github.com/EPFL-LAP/dynamatic/tree/main/tools/unit-characterization/characterize.py), described in [this doc](../Specs/TimingCharacterization.md).
 
 The latest version of these delays has been computed using Vivado 2019.1.
 

@@ -30,12 +30,12 @@
 ///
 ///   {
 ///     "inputs": [
-///       {"name": "index", "role": "condition"},
-///       {"name": "ins_0", "role": "data"},
-///       {"name": "ins_1", "role": "data"}
+///       {"name": "index", "role": "condition", "width": 1},
+///       {"name": "ins_0", "role": "data", "width": 32},
+///       {"name": "ins_1", "role": "data", "width": 32}
 ///     ],
 ///     "outputs": [
-///       {"name": "outs", "role": "data"}
+///       {"name": "outs", "role": "data", "width": 32}
 ///     ]
 ///   }
 ///
@@ -79,11 +79,10 @@ static cl::opt<std::string> outputDir(cl::Positional,
                                       cl::desc("<output directory>"),
                                       cl::cat(mainCategory));
 
-static cl::opt<unsigned>
-    latency("latency",
-            cl::desc("Latency of a pipelined unit (e.g., handshake.muli), "
-                     "which its RTL is generated with; required for those "
-                     "units only"),
+static cl::opt<std::string>
+    fpuImpl("fpu-impl", cl::init("flopoco"),
+            cl::desc("Implementation of the floating-point units: flopoco or "
+                     "vivado (the Vivado IP cores)"),
             cl::cat(mainCategory));
 
 namespace {
@@ -114,6 +113,9 @@ struct UnitEntry {
   StringRef name;
   SmallVector<PortRole> inputRoles;
   UnitBuilder build;
+  /// Whether the unit is a floating-point unit, whose data channels are floats
+  /// and which has several implementations (see `--fpu-impl`).
+  bool isFloat = false;
 };
 
 } // namespace
@@ -130,6 +132,15 @@ static UnitEntry binaryUnit() {
           }};
 }
 
+/// A floating-point unit with two data operands and one data result, created
+/// with the builder of `OpTy` that infers the result type.
+template <typename OpTy>
+static UnitEntry floatBinaryUnit() {
+  UnitEntry entry = binaryUnit<OpTy>();
+  entry.isFloat = true;
+  return entry;
+}
+
 /// Returns the units that the tool can instantiate.
 static SmallVector<UnitEntry> getUnits() {
   constexpr PortRole data = PortRole::Data, cond = PortRole::Condition;
@@ -142,12 +153,24 @@ static SmallVector<UnitEntry> getUnits() {
       binaryUnit<handshake::ShLIOp>(),
       binaryUnit<handshake::ShRSIOp>(),
       binaryUnit<handshake::ShRUIOp>(),
-      // Pipelined units (see `--latency`).
+      // Pipelined units, whose latency comes from the timing file.
       binaryUnit<handshake::MulIOp>(),
       binaryUnit<handshake::DivSIOp>(),
       binaryUnit<handshake::DivUIOp>(),
       binaryUnit<handshake::RemSIOp>(),
       binaryUnit<handshake::RemUIOp>(),
+      floatBinaryUnit<handshake::AddFOp>(),
+      floatBinaryUnit<handshake::SubFOp>(),
+      floatBinaryUnit<handshake::MulFOp>(),
+      floatBinaryUnit<handshake::DivFOp>(),
+      {handshake::CmpFOp::getOperationName(),
+       {data, data},
+       [=](OpBuilder &builder, Location loc, ValueRange args, Type dataType) {
+         auto op = handshake::CmpFOp::create(
+             builder, loc, handshake::CmpFPredicate::OLT, args[0], args[1]);
+         return BuiltUnit{{op.getResult()}, {data}};
+       },
+       /*isFloat=*/true},
       {handshake::CmpIOp::getOperationName(),
        {data, data},
        [=](OpBuilder &builder, Location loc, ValueRange args, Type dataType) {
@@ -207,15 +230,16 @@ static ArrayAttr getPortNames(MLIRContext *ctx, ArrayRef<std::string> names,
   return ArrayAttr::get(ctx, attrs);
 }
 
-/// Returns the ports with names `names` and roles `roles`, as JSON objects
-/// with their name and role.
-static json::Array toJSON(ArrayRef<std::string> names,
-                          ArrayRef<PortRole> roles) {
+/// Returns the ports with names `names`, roles `roles`, and channel types
+/// `types`, as JSON objects with their name, role, and data width.
+static json::Array toJSON(ArrayRef<std::string> names, ArrayRef<PortRole> roles,
+                          TypeRange types) {
   json::Array array;
-  for (auto [name, role] : llvm::zip_equal(names, roles)) {
-    array.push_back(
-        json::Object{{"name", name},
-                     {"role", role == PortRole::Data ? "data" : "condition"}});
+  for (auto [name, role, type] : llvm::zip_equal(names, roles, types)) {
+    array.push_back(json::Object{
+        {"name", name},
+        {"role", role == PortRole::Data ? "data" : "condition"},
+        {"width", cast<handshake::ChannelType>(type).getDataBitWidth()}});
   }
   return array;
 }
@@ -234,6 +258,28 @@ writeFile(StringRef name, llvm::function_ref<void(raw_ostream &)> contents) {
   return success();
 }
 
+/// Returns the bitwidths that `unit` can be generated for with the
+/// floating-point implementation `impl`.
+static SmallVector<unsigned> getBitwidths(const UnitEntry &unit,
+                                          handshake::FPUImpl impl) {
+  if (!unit.isFloat)
+    return {1, 2, 4, 8, 16, 32, 64};
+  // The Vivado IP cores are single precision only.
+  if (impl == handshake::FPUImpl::VIVADO)
+    return {32};
+  return {32, 64};
+}
+
+/// Returns the key of the timing model of `unit` in the timing file, which
+/// includes the implementation of a floating-point unit (e.g.,
+/// `handshake.addf.vivado`), as in TimingDatabase::getModel.
+static std::string getTimingModelKey(const UnitEntry &unit,
+                                     handshake::FPUImpl impl) {
+  if (!unit.isFloat)
+    return unit.name.str();
+  return (unit.name + "." + handshake::stringifyEnum(impl)).str();
+}
+
 int main(int argc, char **argv) {
   InitLLVM y(argc, argv);
   cl::HideUnrelatedOptions(mainCategory);
@@ -245,10 +291,23 @@ int main(int argc, char **argv) {
       "after the unit's; the function also has a start argument and an end\n"
       "result, which no delay class uses.\n");
 
+  std::optional<handshake::FPUImpl> impl = handshake::symbolizeFPUImpl(fpuImpl);
+  if (!impl) {
+    errs() << "unknown floating-point implementation '" << fpuImpl << "'\n";
+    return 1;
+  }
+
+  // Example of a line: `handshake.addf handshake.addf.vivado 32`
   SmallVector<UnitEntry> units = getUnits();
   if (listUnits) {
-    for (const UnitEntry &unit : units)
-      outs() << unit.name << "\n";
+    for (const UnitEntry &unit : units) {
+      outs() << unit.name << " " << getTimingModelKey(unit, *impl) << " "
+             << llvm::join(llvm::map_range(
+                               getBitwidths(unit, *impl),
+                               [](unsigned w) { return std::to_string(w); }),
+                           ",")
+             << "\n";
+    }
     return 0;
   }
   if (unitName.empty() || !bitwidth || outputDir.empty()) {
@@ -259,6 +318,11 @@ int main(int argc, char **argv) {
       units, [](const UnitEntry &entry) { return entry.name == unitName; });
   if (unit == units.end()) {
     errs() << "unsupported unit '" << unitName << "' (see --list)\n";
+    return 1;
+  }
+  if (!llvm::is_contained(getBitwidths(*unit, *impl), bitwidth)) {
+    errs() << "'" << unitName << "' does not support " << bitwidth
+           << " bits with " << fpuImpl << " (see --list)\n";
     return 1;
   }
 
@@ -276,7 +340,11 @@ int main(int argc, char **argv) {
   Block *body = new Block();
   funcOp.getBody().push_back(body);
   builder.setInsertionPointToStart(body);
-  Type dataType = handshake::ChannelType::get(builder.getIntegerType(bitwidth));
+  Type dataElemType = unit->isFloat
+                          ? (bitwidth == 32 ? Type(builder.getF32Type())
+                                            : Type(builder.getF64Type()))
+                          : Type(builder.getIntegerType(bitwidth));
+  Type dataType = handshake::ChannelType::get(dataElemType);
   Type condType = handshake::ChannelType::get(builder.getIntegerType(1));
   for (PortRole role : unit->inputRoles)
     body->addArgument(role == PortRole::Data ? dataType : condType, loc);
@@ -304,17 +372,11 @@ int main(int argc, char **argv) {
   funcOp->setAttr("argNames", getPortNames(&ctx, inputNames, "start"));
   funcOp->setAttr("resNames", getPortNames(&ctx, resultNames, "end"));
 
-  // A pipelined unit's RTL is generated for the latency stored on the unit.
-  bool isPipelined = isa<handshake::LatencyInterface>(namedIO.getOperation());
-  if (isPipelined != (latency.getNumOccurrences() > 0)) {
-    errs() << "'" << unitName << "' "
-           << (isPipelined ? "is pipelined: pass --latency"
-                           : "is not pipelined: do not pass --latency")
-           << "\n";
-    return 1;
-  }
-  if (isPipelined)
-    namedIO->setAttr("latency", builder.getI64IntegerAttr(latency));
+  // The latency (of a pipelined unit) and the internal delay are set later,
+  // from the timing file, by the pass that sets them in the flow.
+  if (auto fpuOp =
+          dyn_cast<handshake::FPUImplInterface>(namedIO.getOperation()))
+    fpuOp.setFPUImpl(*impl);
 
   if (failed(verify(*modOp)))
     return 1;
@@ -327,8 +389,11 @@ int main(int argc, char **argv) {
   if (failed(
           writeFile("unit.mlir", [&](raw_ostream &os) { modOp->print(os); })))
     return 1;
-  json::Object ports{{"inputs", toJSON(inputNames, unit->inputRoles)},
-                     {"outputs", toJSON(resultNames, built.resultRoles)}};
+  json::Object ports{
+      {"inputs", toJSON(inputNames, unit->inputRoles,
+                        TypeRange(body->getArgumentTypes()).drop_back())},
+      {"outputs", toJSON(resultNames, built.resultRoles,
+                         ValueRange(built.results).getTypes())}};
   if (failed(writeFile("ports.json", [&](raw_ostream &os) {
         os << formatv("{0:2}", json::Value(std::move(ports))) << "\n";
       })))
