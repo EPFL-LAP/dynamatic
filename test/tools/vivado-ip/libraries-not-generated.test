@@ -13,4 +13,8 @@
 // timeout in cycles.
 // RUN: not bash %dynamatic-src-root/tools/dynamatic/scripts/simulate.sh %t/dynamatic %t/src %t/out kernel %t/vivado true vsim vhdl 1000 2>&1 | FileCheck %s
 
-// CHECK: [FATAL] The Vivado IP cores are not generated, run tools/backend/vivado-ip/generate-ip-cores.sh <path of Vivado> first
+// CHECK: [FATAL] The simulation libraries of the Vivado IP cores are not generated in {{.*}}/build/vivado-ip/modelsim-lib.
+// CHECK-NEXT: - Generate them once: tools/backend/vivado-ip/generate-ip-cores.sh <path of Vivado>
+// CHECK-NEXT: - The commands of ModelSim/Questa (vlib, vmap, vcom, and vlog) must be in the path.
+// CHECK-NEXT: - Instructions: section 7 of docs/UserGuide/AdvancedBuild.md
+// CHECK-NEXT: - Online: https://epfl-lap.github.io/dynamatic/UserGuide/AdvancedBuild.html#7-vivado-floating-point-ip-cores

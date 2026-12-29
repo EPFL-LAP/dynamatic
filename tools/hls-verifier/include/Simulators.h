@@ -192,7 +192,17 @@ public:
         libraries.push_back(llvm::sys::path::filename(it->path()).str());
       if (dirError || libraries.empty()) {
         llvm::errs() << "no simulation library of the Vivado IP cores in '"
-                     << ctx->vivadoSimLibDir << "'\n";
+                     << ctx->vivadoSimLibDir << "'\n"
+                     << "  - Generate them once: "
+                        "tools/backend/vivado-ip/generate-ip-cores.sh <path "
+                        "of Vivado>\n"
+                     << "  - The commands of ModelSim/Questa (vlib, vmap, "
+                        "vcom, and vlog) must be in the path.\n"
+                     << "  - Instructions: section 7 of "
+                        "docs/UserGuide/AdvancedBuild.md\n"
+                     << "  - Online: https://epfl-lap.github.io/dynamatic/"
+                        "UserGuide/AdvancedBuild.html"
+                        "#7-vivado-floating-point-ip-cores\n";
         return mlir::failure();
       }
       llvm::sort(libraries);
