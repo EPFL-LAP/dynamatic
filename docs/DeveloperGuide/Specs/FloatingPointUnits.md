@@ -26,7 +26,7 @@ synthesize
 exit
 ```
 
-Dynamatic uses flopoco by default.
+Dynamatic uses flopoco by default. Vivado's units are single or double precision; their IP cores (one script each in `tools/backend/vivado-ip/ip-cores`) have the latencies that Vitis HLS 2024.2 chooses for a 4 ns clock on xc7k160t.
 
 ### Important: Using Vivado's Floating Point Units
 
