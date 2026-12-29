@@ -16,6 +16,7 @@
 #include "mlir/Support/LogicalResult.h"
 #include "llvm/ADT/STLExtras.h"
 #include "llvm/Support/FileSystem.h"
+#include "llvm/Support/FormatVariadic.h"
 #include "llvm/Support/Path.h"
 
 enum SimulatorKind {
@@ -191,18 +192,15 @@ public:
            it != end && !dirError; it.increment(dirError))
         libraries.push_back(llvm::sys::path::filename(it->path()).str());
       if (dirError || libraries.empty()) {
-        llvm::errs() << "no simulation library of the Vivado IP cores in '"
-                     << ctx->vivadoSimLibDir << "'\n"
-                     << "  - Generate them once: "
-                        "tools/backend/vivado-ip/generate-ip-cores.sh <path "
-                        "of Vivado>\n"
-                     << "  - The commands of ModelSim/Questa (vlib, vmap, "
-                        "vcom, and vlog) must be in the path.\n"
-                     << "  - Instructions: section 7 of "
-                        "docs/UserGuide/AdvancedBuild.md\n"
-                     << "  - Online: https://epfl-lap.github.io/dynamatic/"
-                        "UserGuide/AdvancedBuild.html"
-                        "#7-vivado-floating-point-ip-cores\n";
+        // A raw string, so that the lines in the source are the printed ones.
+        llvm::errs() << llvm::formatv(
+            R"(no simulation library of the Vivado IP cores in '{0}'
+  - Generate them once: tools/backend/vivado-ip/generate-ip-cores.sh <path of Vivado>
+  - The commands of ModelSim/Questa (vlib, vmap, vcom, and vlog) must be in the path.
+  - Instructions: section 7 of docs/UserGuide/AdvancedBuild.md
+  - Online: https://epfl-lap.github.io/dynamatic/UserGuide/AdvancedBuild.html#7-vivado-floating-point-ip-cores
+)",
+            ctx->vivadoSimLibDir);
         return mlir::failure();
       }
       llvm::sort(libraries);

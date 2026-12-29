@@ -61,8 +61,7 @@ if [ "$VIVADO_FPU" = "true" ]; then
   # Copy the glbl.v file if Vivado is used for FPU support
   cp "$VIVADO_PATH/data/verilog/src/glbl.v" "$COSIM_HDL_SRC_DIR/glbl.v" 
   [ -d "$VIVADO_SIM_LIB_DIR" ]
-  exit_on_fail "The simulation libraries of the Vivado IP cores are not \
-generated in $VIVADO_SIM_LIB_DIR.
+  exit_on_fail "The simulation libraries of the Vivado IP cores are not generated in $VIVADO_SIM_LIB_DIR.
   - Generate them once: tools/backend/vivado-ip/generate-ip-cores.sh <path of Vivado>
   - The commands of ModelSim/Questa (vlib, vmap, vcom, and vlog) must be in the path.
   - Instructions: section 7 of docs/UserGuide/AdvancedBuild.md
