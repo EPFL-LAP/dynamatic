@@ -258,15 +258,11 @@ writeFile(StringRef name, llvm::function_ref<void(raw_ostream &)> contents) {
   return success();
 }
 
-/// Returns the bitwidths that `unit` can be generated for with the
-/// floating-point implementation `impl`.
-static SmallVector<unsigned> getBitwidths(const UnitEntry &unit,
-                                          handshake::FPUImpl impl) {
+/// Returns the bitwidths that `unit` can be generated for: floating-point
+/// units are single or double precision.
+static SmallVector<unsigned> getBitwidths(const UnitEntry &unit) {
   if (!unit.isFloat)
     return {1, 2, 4, 8, 16, 32, 64};
-  // The Vivado IP cores are single precision only.
-  if (impl == handshake::FPUImpl::VIVADO)
-    return {32};
   return {32, 64};
 }
 
@@ -303,7 +299,7 @@ int main(int argc, char **argv) {
     for (const UnitEntry &unit : units) {
       outs() << unit.name << " " << getTimingModelKey(unit, *impl) << " "
              << llvm::join(llvm::map_range(
-                               getBitwidths(unit, *impl),
+                               getBitwidths(unit),
                                [](unsigned w) { return std::to_string(w); }),
                            ",")
              << "\n";
@@ -320,7 +316,7 @@ int main(int argc, char **argv) {
     errs() << "unsupported unit '" << unitName << "' (see --list)\n";
     return 1;
   }
-  if (!llvm::is_contained(getBitwidths(*unit, *impl), bitwidth)) {
+  if (!llvm::is_contained(getBitwidths(*unit), bitwidth)) {
     errs() << "'" << unitName << "' does not support " << bitwidth
            << " bits with " << fpuImpl << " (see --list)\n";
     return 1;

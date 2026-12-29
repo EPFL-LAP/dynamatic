@@ -10,11 +10,12 @@ def generate_subf(name, params):
 
     extra_signals = params.get("extra_signals", None)
 
-    # flopoco only
     is_double = params.get("is_double", None)
 
     if fpu_impl == VIVADO_IMPL:
-        bitwidth = 32
+        if is_double is None:
+            raise ValueError("is_double was missing for generating a vivado subf")
+        bitwidth = 64 if is_double else 32
     elif fpu_impl == FLOPOCO_IMPL:
         if is_double is None:
             raise ValueError("is_double was missing for generating a flopoco subf")

@@ -17,14 +17,8 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/addf.v",
-    "dependencies": ["join_type", "delay_buffer", "oehb", "addf_vivado_support"],
+    "dependencies": ["join_type", "delay_buffer", "oehb"],
     "hdl": "verilog"
-  },
-  {
-    "name": "addf_vivado_support",
-    "parameters": [],
-    "generic": "$DYNAMATIC/data/vhdl/arith/vivado/support/addf_vivado_support.vhd",
-    "module-name": "addf_vivado_support"
   },
   {
     "name": "handshake.addi",
@@ -74,14 +68,8 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generator": "\"$DYNAMATIC/bin/generators/rtl-cmpf-generator\" \"$DYNAMATIC/data/verilog/arith/vivado/cmpf.v\" \"$OUTPUT_DIR/$MODULE_NAME.v\" $MODULE_NAME $PREDICATE",
-    "dependencies": ["join_type", "cmpf_vivado_support"],
+    "dependencies": ["join_type"],
     "hdl": "verilog"
-  },
-  {
-    "name": "cmpf_vivado_support",
-    "parameters": [],
-    "generic": "$DYNAMATIC/data/vhdl/arith/vivado/support/cmpf_vivado_support.vhd",    
-    "module-name": "cmpf_vivado_support"
   },
   {
     "name": "handshake.cmpi",
@@ -135,14 +123,8 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/divf.v",
-    "dependencies": ["join_type", "delay_buffer", "oehb", "divf_vivado_support"],
+    "dependencies": ["join_type", "delay_buffer", "oehb"],
     "hdl": "verilog"
-  },
-  {
-    "name": "divf_vivado_support",
-    "parameters": [],
-    "generic": "$DYNAMATIC/data/vhdl/arith/vivado/support/divf_vivado_support.vhd",
-    "module-name": "divf_vivado_support"
   },
   {
     "name": "handshake.divsi",
@@ -252,14 +234,8 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/mulf.v",
-    "dependencies": ["join_type", "delay_buffer", "oehb", "mulf_vivado_support"],
+    "dependencies": ["join_type", "delay_buffer", "oehb"],
     "hdl": "verilog"
-  },
-  {
-    "name": "mulf_vivado_support",
-    "parameters": [],
-    "generic": "$DYNAMATIC/data/vhdl/arith/vivado/support/mulf_vivado_support.vhd",
-    "module-name": "mulf_vivado_support"
   },
   {
     "name": "handshake.muli",
@@ -340,14 +316,8 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/subf.v",
-    "dependencies": ["join_type", "delay_buffer", "oehb", "subf_vivado_support"],
+    "dependencies": ["join_type", "delay_buffer", "oehb"],
     "hdl": "verilog"
-  },
-  {
-    "name": "subf_vivado_support",
-    "parameters": [],
-    "generic": "$DYNAMATIC/data/vhdl/arith/vivado/support/subf_vivado_support.vhd",
-    "module-name": "subf_vivado_support"
   },
   {
     "name": "handshake.subi",

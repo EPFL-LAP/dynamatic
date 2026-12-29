@@ -99,10 +99,16 @@ def generate_flopoco_ip_wrapper(name,
 def generate_vivado_ip_wrapper(name,
                                handshake_op,
                                latency,
+                               is_double,
                                extra_signals):
 
+    # The double-precision units have their own wrappers, around the
+    # double-precision IP cores.
+    bitwidth = 64 if is_double else 32
+    wrapper = f"{handshake_op}_double_vitis_hls_wrapper" if is_double else f"{handshake_op}_vitis_hls_wrapper"
+
     body = f"""
-  {handshake_op}_vitis_hls_wrapper_U1 : entity work.{handshake_op}_vitis_hls_wrapper
+  {handshake_op}_vitis_hls_wrapper_U1 : entity work.{wrapper}
     port map(
       clk   => clk,
       reset => rst,
@@ -116,7 +122,7 @@ def generate_vivado_ip_wrapper(name,
     return generate_arith_binary(
         name=name,
         handshake_op=handshake_op,
-        bitwidth=32,
+        bitwidth=bitwidth,
         body=body,
         latency=latency,
         extra_signals=extra_signals

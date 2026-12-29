@@ -50,16 +50,33 @@ module divf #(
     .outs_ready(result_ready)
   );
 
-  divf_vitis_hls_single_precision_lat_28 divf_vivado_support_u (
-    .aclk                 ( clk ),
-    .aclken               ( oehb_ready ),
-    .s_axis_a_tvalid      ( join_valid ),
-    .s_axis_a_tdata       ( lhs ),
-    .s_axis_b_tvalid      ( join_valid ),
-    .s_axis_b_tdata       ( rhs ),
-    .m_axis_result_tvalid ( buff_valid ),
-    .m_axis_result_tdata  ( tmp_result )
-  );
+  // The Vivado IP core, in the precision of the operands; tools/backend/vivado-ip
+  // has the scripts that create them.
+  generate
+    if (DATA_TYPE == 64) begin : double_precision
+      divf_vitis_hls_double_precision_lat_57 core_u (
+        .aclk                 ( clk ),
+        .aclken               ( oehb_ready ),
+        .s_axis_a_tvalid      ( join_valid ),
+        .s_axis_a_tdata       ( lhs ),
+        .s_axis_b_tvalid      ( join_valid ),
+        .s_axis_b_tdata       ( rhs ),
+        .m_axis_result_tvalid ( buff_valid ),
+        .m_axis_result_tdata  ( tmp_result )
+      );
+    end else begin : single_precision
+      divf_vitis_hls_single_precision_lat_28 core_u (
+        .aclk                 ( clk ),
+        .aclken               ( oehb_ready ),
+        .s_axis_a_tvalid      ( join_valid ),
+        .s_axis_a_tdata       ( lhs ),
+        .s_axis_b_tvalid      ( join_valid ),
+        .s_axis_b_tdata       ( rhs ),
+        .m_axis_result_tvalid ( buff_valid ),
+        .m_axis_result_tdata  ( tmp_result )
+      );
+    end
+  endgenerate
 
 
 endmodule

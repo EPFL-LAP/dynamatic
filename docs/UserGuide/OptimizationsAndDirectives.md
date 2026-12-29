@@ -75,7 +75,7 @@ Dynamatic uses open-source [FloPoCo](https://flopoco.org/) components proprietor
 
 #### Advantages of Using Vivado Over FloPoCo Floating Point IP
 - Tailored for Xilinx hardware and ideal for industry level projects.
-- Supports IEEE-754 single, double, and half precision floating point representation.
+- Supports IEEE-754 single, double, and half precision floating point representation (Dynamatic uses single and double precision).
 -  Supports NaN, infinity, denormals, exception flags, and rounding models.
 - Provides plug and play floating point units.
 

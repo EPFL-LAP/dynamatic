@@ -7,7 +7,6 @@ def generate_cmpf(name, params):
     impl = params["fpu_impl"]
     latency = params["latency"]
 
-    # only used by flopoco
     is_double = params.get("is_double", None)
 
     if impl == FLOPOCO_IMPL:
@@ -18,9 +17,11 @@ def generate_cmpf(name, params):
         signals = _get_flopoco_signals(bitwidth, latency)
         body = _get_flopoco_body(bitwidth, predicate, latency)
     elif impl == VIVADO_IMPL:
+        if is_double is None:
+            raise ValueError(f"is_double was missing for generating a vivado cmpf")
+        bitwidth = 64 if is_double else 32
         signals = _get_vivado_signals()
-        body = _get_vivado_body(predicate)
-        bitwidth = 32
+        body = _get_vivado_body(predicate, is_double)
     else:
         raise ValueError(f"Invalid fpu implementation on cmpf: {impl}")
 
@@ -166,13 +167,16 @@ def _get_vivado_signals():
 """
 
 
-def _get_vivado_body(predicate):
+def _get_vivado_body(predicate, is_double):
     opcode, is_complemented = _get_vivado_operation_from_predicate(predicate)
+    # The double-precision comparison has its own wrapper, around the
+    # double-precision IP core.
+    wrapper = "cmpf_double_vitis_hls_wrapper" if is_double else "cmpf_vitis_hls_wrapper"
     result = "not ip_result(0)" if is_complemented else "ip_result(0)"
     return f"""
       -- Predicate: {predicate}
       alu_opcode <= "{opcode}";
-      array_RAM_fcmp_32ns_32ns_1_2_1_u1 : entity work.cmpf_vitis_hls_wrapper
+      array_RAM_fcmp_32ns_32ns_1_2_1_u1 : entity work.{wrapper}
         port map(
           clk     => clk,
           reset   => rst,

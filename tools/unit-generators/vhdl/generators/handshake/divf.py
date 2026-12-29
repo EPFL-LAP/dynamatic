@@ -8,7 +8,6 @@ def generate_divf(name, params):
 
     extra_signals = params.get("extra_signals", None)
 
-    # only used for flopoco
     is_double = params.get("is_double", None)
     internal_delay = params.get("internal_delay", None)
 
@@ -30,9 +29,12 @@ def generate_divf(name, params):
             extra_signals=extra_signals
         )
     elif impl == VIVADO_IMPL:
+        if is_double is None:
+            raise ValueError(f"is_double was missing for generating a vivado {handshake_op}")
         return generate_vivado_ip_wrapper(
             name=name,
             handshake_op=handshake_op,
             latency=latency,
+            is_double=is_double,
             extra_signals=extra_signals
         )
