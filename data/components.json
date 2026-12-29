@@ -9,21 +9,21 @@
     },
     "delay": {
       "data": {
-        "1": 1.117,
-        "2": 1.117,
-        "4": 1.265,
-        "8": 1.59,
-        "16": 1.456,
-        "32": 1.544,
-        "64": 1.672
+        "1": 0.489,
+        "2": 0.521,
+        "4": 0.938,
+        "8": 0.86,
+        "16": 0.853,
+        "32": 1.021,
+        "64": 1.155
       },
       "valid": {
-        "1": 1.117
+        "1": 0.498
       },
       "ready": {
-        "1": 1.123
+        "1": 0.503
       },
-      "VR": 1.125,
+      "VR": 0.511,
       "CV": 0.0,
       "CR": 0.0,
       "VC": 0.0,
@@ -64,6 +64,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.addi": {
@@ -76,21 +83,21 @@
     },
     "delay": {
       "data": {
-        "1": 1.117,
-        "2": 1.127,
-        "4": 1.523,
-        "8": 1.545,
-        "16": 1.653,
-        "32": 1.869,
-        "64": 2.301
+        "1": 0.489,
+        "2": 0.601,
+        "4": 0.886,
+        "8": 1.005,
+        "16": 1.068,
+        "32": 1.284,
+        "64": 1.668
       },
       "valid": {
-        "1": 1.117
+        "1": 0.52
       },
       "ready": {
-        "1": 1.123
+        "1": 0.503
       },
-      "VR": 1.125,
+      "VR": 0.616,
       "CV": 0.0,
       "CR": 0.0,
       "VC": 0.0,
@@ -131,6 +138,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.subi": {
@@ -143,25 +157,25 @@
     },
     "delay": {
       "data": {
-        "1": 1.117,
-        "2": 1.117,
-        "4": 1.523,
-        "8": 1.545,
-        "16": 1.653,
-        "32": 1.869,
-        "64": 2.301
+        "1": 0.489,
+        "2": 0.531,
+        "4": 0.713,
+        "8": 1.005,
+        "16": 1.068,
+        "32": 1.284,
+        "64": 1.668
       },
       "valid": {
-        "1": 1.117
+        "1": 0.499
       },
       "ready": {
-        "1": 1.123
+        "1": 0.503
       },
-      "VR": 1.125,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.511,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
@@ -198,6 +212,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.muli": {
@@ -210,24 +231,36 @@
     },
     "delay": {
       "data": {
+        "1": 0.0,
+        "2": 0.0,
+        "4": 0.0,
+        "8": 0.0,
+        "16": 0.0,
+        "32": 0.0,
         "64": 0.0
       },
       "valid": {
         "1": 0.0
       },
       "ready": {
-        "1": 1.123
+        "1": 0.409
       },
-      "VR": 1.125,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.529,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.337,
+          "2": 0.285,
+          "4": 0.375,
+          "8": 0.389,
+          "16": 0.548,
+          "32": 0.529,
+          "64": 1.006
         },
         "valid": {
           "1": 0
@@ -245,7 +278,13 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.424,
+          "2": 0.491,
+          "4": 0.557,
+          "8": 0.601,
+          "16": 0.834,
+          "32": 0.861,
+          "64": 0.723
         },
         "valid": {
           "1": 0
@@ -259,6 +298,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.load": {
@@ -399,25 +445,25 @@
     },
     "delay": {
       "data": {
-        "1": 1.117,
-        "2": 1.127,
-        "4": 1.125,
-        "8": 1.125,
-        "16": 1.125,
-        "32": 1.125,
-        "64": 1.125
+        "1": 0.32,
+        "2": 0.489,
+        "4": 0.613,
+        "8": 0.506,
+        "16": 0.67,
+        "32": 0.703,
+        "64": 0.828
       },
       "valid": {
-        "1": 1.117
+        "1": 1.051
       },
       "ready": {
-        "1": 1.123
+        "1": 0.0
       },
-      "VR": 1.126,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 1.047,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 1.317
     },
     "inport": {
       "delay": {
@@ -454,6 +500,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.addf.flopoco": {
@@ -534,24 +587,24 @@
     },
     "delay": {
       "data": {
-        "64": 0.0
+        "32": 0.0
       },
       "valid": {
         "1": 0.0
       },
       "ready": {
-        "1": 0.0
+        "1": 0.394
       },
-      "VR": 0,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.485,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 0.388
         },
         "valid": {
           "1": 0
@@ -569,7 +622,7 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 1.761
         },
         "valid": {
           "1": 0
@@ -583,6 +636,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.subf.flopoco": {
@@ -663,24 +723,24 @@
     },
     "delay": {
       "data": {
-        "64": 0.0
+        "32": 0.0
       },
       "valid": {
         "1": 0.0
       },
       "ready": {
-        "1": 1.406
+        "1": 0.394
       },
-      "VR": 1.411,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.485,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 0.375
         },
         "valid": {
           "1": 0
@@ -698,7 +758,7 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 1.687
         },
         "valid": {
           "1": 0
@@ -712,6 +772,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.mulf.flopoco": {
@@ -792,24 +859,24 @@
     },
     "delay": {
       "data": {
-        "64": 0.0
+        "32": 0.0
       },
       "valid": {
         "1": 0.0
       },
       "ready": {
-        "1": 1.406
+        "1": 0.29
       },
-      "VR": 1.411,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.492,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 0.362
         },
         "valid": {
           "1": 0
@@ -827,7 +894,7 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 1.777
         },
         "valid": {
           "1": 0
@@ -841,6 +908,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.divui": {
@@ -853,24 +927,36 @@
     },
     "delay": {
       "data": {
+        "1": 0.0,
+        "2": 0.0,
+        "4": 0.0,
+        "8": 0.0,
+        "16": 0.0,
+        "32": 0.0,
         "64": 0.0
       },
       "valid": {
         "1": 0.0
       },
       "ready": {
-        "1": 0.0
+        "1": 0.889
       },
-      "VR": 0,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.744,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.389,
+          "2": 0.413,
+          "4": 0.298,
+          "8": 0.413,
+          "16": 0.544,
+          "32": 0.483,
+          "64": 0.617
         },
         "valid": {
           "1": 0
@@ -888,7 +974,13 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.424,
+          "2": 0.457,
+          "4": 0.538,
+          "8": 0.709,
+          "16": 0.887,
+          "32": 0.767,
+          "64": 0.707
         },
         "valid": {
           "1": 0
@@ -902,6 +994,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.divsi": {
@@ -914,15 +1013,20 @@
     },
     "delay": {
       "data": {
+        "1": 0.0,
+        "2": 0.0,
+        "4": 0.0,
+        "8": 0.0,
+        "16": 0.0,
         "32": 0.0
       },
       "valid": {
         "1": 0.0
       },
       "ready": {
-        "1": 1.121
+        "1": 0.703
       },
-      "VR": 1.125,
+      "VR": 0.667,
       "CV": 0.0,
       "CR": 0.0,
       "VC": 0.0,
@@ -931,7 +1035,12 @@
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.389,
+          "2": 0.303,
+          "4": 0.386,
+          "8": 0.545,
+          "16": 0.516,
+          "32": 0.644
         },
         "valid": {
           "1": 0
@@ -949,7 +1058,12 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.424,
+          "2": 0.524,
+          "4": 0.424,
+          "8": 0.592,
+          "16": 0.657,
+          "32": 0.805
         },
         "valid": {
           "1": 0
@@ -963,6 +1077,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.remsi": {
@@ -975,15 +1096,20 @@
     },
     "delay": {
       "data": {
+        "1": 0.0,
+        "2": 0.0,
+        "4": 0.0,
+        "8": 0.0,
+        "16": 0.0,
         "32": 0.0
       },
       "valid": {
         "1": 0.0
       },
       "ready": {
-        "1": 1.121
+        "1": 0.68
       },
-      "VR": 1.125,
+      "VR": 0.935,
       "CV": 0.0,
       "CR": 0.0,
       "VC": 0.0,
@@ -992,7 +1118,12 @@
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.389,
+          "2": 0.362,
+          "4": 0.427,
+          "8": 0.448,
+          "16": 0.434,
+          "32": 0.483
         },
         "valid": {
           "1": 0
@@ -1010,7 +1141,12 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.424,
+          "2": 0.537,
+          "4": 0.616,
+          "8": 0.654,
+          "16": 0.807,
+          "32": 0.731
         },
         "valid": {
           "1": 0
@@ -1024,6 +1160,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.remui": {
@@ -1036,15 +1179,20 @@
     },
     "delay": {
       "data": {
+        "1": 0.0,
+        "2": 0.0,
+        "4": 0.0,
+        "8": 0.0,
+        "16": 0.0,
         "32": 0.0
       },
       "valid": {
         "1": 0.0
       },
       "ready": {
-        "1": 1.121
+        "1": 0.68
       },
-      "VR": 1.125,
+      "VR": 0.935,
       "CV": 0.0,
       "CR": 0.0,
       "VC": 0.0,
@@ -1053,7 +1201,12 @@
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.389,
+          "2": 0.362,
+          "4": 0.427,
+          "8": 0.448,
+          "16": 0.434,
+          "32": 0.483
         },
         "valid": {
           "1": 0
@@ -1071,7 +1224,12 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "1": 0.424,
+          "2": 0.537,
+          "4": 0.616,
+          "8": 0.654,
+          "16": 0.807,
+          "32": 0.731
         },
         "valid": {
           "1": 0
@@ -1085,6 +1243,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.divf.flopoco": {
@@ -1166,24 +1331,24 @@
     },
     "delay": {
       "data": {
-        "64": 0.0
+        "32": 0.0
       },
       "valid": {
         "1": 0.0
       },
       "ready": {
-        "1": 1.406
+        "1": 0.399
       },
-      "VR": 0,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.41,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 0.378
         },
         "valid": {
           "1": 0
@@ -1201,7 +1366,7 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 1.806
         },
         "valid": {
           "1": 0
@@ -1215,6 +1380,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.cmpf.flopoco": {
@@ -1297,24 +1469,24 @@
     },
     "delay": {
       "data": {
-        "64": 2.135
+        "32": 0.0
       },
       "valid": {
-        "1": 1.397
+        "1": 0.0
       },
       "ready": {
-        "1": 1.406
+        "1": 0.322
       },
-      "VR": 1.411,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.529,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 0.532
         },
         "valid": {
           "1": 0
@@ -1332,7 +1504,7 @@
     "outport": {
       "delay": {
         "data": {
-          "64": 0
+          "32": 2.839
         },
         "valid": {
           "1": 0
@@ -1346,6 +1518,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.control_merge": {
@@ -1358,19 +1537,25 @@
     },
     "delay": {
       "data": {
-        "64": 0.0
+        "1": 0.592,
+        "2": 0.526,
+        "4": 0.671,
+        "8": 0.526,
+        "16": 0.673,
+        "32": 0.722,
+        "64": 0.812
       },
       "valid": {
-        "1": 1.126
+        "1": 1.094
       },
       "ready": {
         "1": 0.0
       },
-      "VR": 0,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 1.266,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 1.138,
+      "VD": 1.32
     },
     "inport": {
       "delay": {
@@ -1407,6 +1592,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.fork": {
@@ -1547,19 +1739,25 @@
     },
     "delay": {
       "data": {
-        "64": 0.0
+        "1": 0.232,
+        "2": 0.31,
+        "4": 0.37,
+        "8": 0.45,
+        "16": 0.478,
+        "32": 0.478,
+        "64": 0.478
       },
       "valid": {
-        "1": 1.117
+        "1": 0.308
       },
       "ready": {
-        "1": 1.125
+        "1": 0.493
       },
-      "VR": 1.121,
-      "CV": 1.117,
-      "CR": 1.125,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.528,
+      "CV": 0.427,
+      "CR": 0.223,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
@@ -1596,6 +1794,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.end": {
@@ -1669,16 +1874,21 @@
     },
     "delay": {
       "data": {
-        "32": 1.117,
-        "64": 1.128
+        "1": 0.489,
+        "2": 0.489,
+        "4": 0.489,
+        "8": 0.507,
+        "16": 0.509,
+        "32": 0.507,
+        "64": 0.493
       },
       "valid": {
-        "1": 1.117
+        "1": 0.525
       },
       "ready": {
-        "1": 1.121
+        "1": 0.505
       },
-      "VR": 1.125,
+      "VR": 0.532,
       "CV": 0.0,
       "CR": 0.0,
       "VC": 0.0,
@@ -1719,6 +1929,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.ori": {
@@ -1731,20 +1948,25 @@
     },
     "delay": {
       "data": {
-        "32": 1.117,
-        "64": 1.128
+        "1": 0.489,
+        "2": 0.489,
+        "4": 0.489,
+        "8": 0.507,
+        "16": 0.509,
+        "32": 0.507,
+        "64": 0.493
       },
       "valid": {
-        "1": 1.117
+        "1": 0.525
       },
       "ready": {
-        "1": 1.121
+        "1": 0.505
       },
-      "VR": 1.125,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.532,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
@@ -1781,6 +2003,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.xori": {
@@ -1793,20 +2022,25 @@
     },
     "delay": {
       "data": {
-        "32": 1.117,
-        "64": 1.125
+        "1": 0.489,
+        "2": 0.489,
+        "4": 0.489,
+        "8": 0.485,
+        "16": 0.489,
+        "32": 0.489,
+        "64": 0.507
       },
       "valid": {
-        "1": 1.117
+        "1": 0.52
       },
       "ready": {
-        "1": 1.121
+        "1": 0.505
       },
-      "VR": 1.125,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.532,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
@@ -1843,6 +2077,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.shli": {
@@ -1855,25 +2096,25 @@
     },
     "delay": {
       "data": {
-        "1": 0.537,
-        "2": 1.117,
-        "4": 1.538,
-        "8": 1.95,
-        "16": 2.493,
-        "32": 2.519,
-        "64": 3.586
+        "1": 0.302,
+        "2": 0.485,
+        "4": 0.316,
+        "8": 0.914,
+        "16": 1.324,
+        "32": 1.939,
+        "64": 2.142
       },
       "valid": {
-        "1": 1.117
+        "1": 0.525
       },
       "ready": {
-        "1": 1.123
+        "1": 0.509
       },
-      "VR": 1.125,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.593,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
@@ -1910,6 +2151,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.shrsi": {
@@ -1922,25 +2170,25 @@
     },
     "delay": {
       "data": {
-        "1": 0.537,
-        "2": 1.117,
-        "4": 1.532,
-        "8": 1.839,
-        "16": 5.234,
-        "32": 3.007,
-        "64": 3.485
+        "1": 0.302,
+        "2": 0.517,
+        "4": 0.871,
+        "8": 1.169,
+        "16": 1.68,
+        "32": 1.91,
+        "64": 2.541
       },
       "valid": {
-        "1": 1.117
+        "1": 0.525
       },
       "ready": {
-        "1": 1.123
+        "1": 0.509
       },
-      "VR": 1.125,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.593,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
@@ -1977,6 +2225,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.shrui": {
@@ -1989,25 +2244,25 @@
     },
     "delay": {
       "data": {
-        "1": 0.537,
-        "2": 1.117,
-        "4": 1.538,
-        "8": 1.719,
-        "16": 2.312,
-        "32": 2.846,
-        "64": 3.749
+        "1": 0.302,
+        "2": 0.493,
+        "4": 0.316,
+        "8": 0.912,
+        "16": 1.358,
+        "32": 1.978,
+        "64": 1.889
       },
       "valid": {
-        "1": 1.117
+        "1": 0.525
       },
       "ready": {
-        "1": 1.123
+        "1": 0.509
       },
-      "VR": 1.125,
-      "CV": 0,
-      "CR": 0,
-      "VC": 0,
-      "VD": 0
+      "VR": 0.593,
+      "CV": 0.0,
+      "CR": 0.0,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
@@ -2044,6 +2299,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.select": {
@@ -2056,19 +2318,25 @@
     },
     "delay": {
       "data": {
-        "64": 1.117
+        "1": 0.399,
+        "2": 0.564,
+        "4": 0.517,
+        "8": 0.521,
+        "16": 0.587,
+        "32": 0.587,
+        "64": 0.587
       },
       "valid": {
-        "1": 1.117
+        "1": 1.248
       },
       "ready": {
-        "1": 1.125
+        "1": 1.119
       },
-      "VR": 1.676,
-      "CV": 1.117,
-      "CR": 1.676,
-      "VC": 0,
-      "VD": 0
+      "VR": 1.494,
+      "CV": 1.332,
+      "CR": 1.678,
+      "VC": 0.0,
+      "VD": 0.0
     },
     "inport": {
       "delay": {
@@ -2105,6 +2373,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.mux": {
@@ -2117,19 +2392,25 @@
     },
     "delay": {
       "data": {
-        "64": 1.117
+        "1": 0.726,
+        "2": 0.426,
+        "4": 0.592,
+        "8": 0.577,
+        "16": 0.592,
+        "32": 0.593,
+        "64": 0.731
       },
       "valid": {
-        "1": 1.117
+        "1": 0.762
       },
       "ready": {
-        "1": 1.117
+        "1": 0.0
       },
-      "VR": 1.117,
-      "CV": 1.117,
-      "CR": 1.117,
+      "VR": 1.038,
+      "CV": 0.911,
+      "CR": 0.989,
       "VC": 0.0,
-      "VD": 1.117
+      "VD": 1.425
     },
     "inport": {
       "delay": {
@@ -2166,6 +2447,13 @@
         "VC": 0,
         "VD": 0
       }
+    },
+    "characterization": {
+      "tool": "vivado v2025.2.1",
+      "part": "xc7k160tfbg484-2",
+      "clock_period": 4.0,
+      "date": "2026-12-28",
+      "method": "registered ports, data path delay minus clock-to-output"
     }
   },
   "handshake.sitofp": {
