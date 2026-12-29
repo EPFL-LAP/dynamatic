@@ -95,7 +95,7 @@ The inport and outport dictionaries follow the same structure as the delays dict
 
 The delay information can be computed using a [characterization script](https://github.com/EPFL-LAP/dynamatic/tree/main/tools/backend/synth-characterization/run-characterization.py). More information about the script are present in [this doc](../Specs/TimingCharacterization.md).
 
-The latest version of these delays has been computed using Vivado 2019.1.
+The delays of the units that the script characterizes were last measured with Vivado 2025.2.1, on the xc7k160tfbg484-2 part, with a 4 ns clock; each of these units records this in its `characterization` entry. The delays of the other units were computed with Vivado 2019.1.
 
 ## How Timing Information is Used
 
