@@ -37,10 +37,12 @@ enum HdlType { VHDL, VERILOG };
 struct VerificationContext {
   VerificationContext(const std::string &simPath,
                       const std::string &cFuvFunctionName,
-                      handshake::FuncOp *funcOp, bool vivadoFPU, HdlType hdl,
+                      handshake::FuncOp *funcOp, bool vivadoFPU,
+                      const std::string &vivadoSimLibDir, HdlType hdl,
                       std::size_t timeout)
       : simPath(simPath), funcOp(funcOp), kernelName(cFuvFunctionName),
-        vivadoFPU(vivadoFPU), simLanguage(hdl), timeout(timeout) {}
+        vivadoFPU(vivadoFPU), vivadoSimLibDir(vivadoSimLibDir),
+        simLanguage(hdl), timeout(timeout) {}
 
   static const char SEP = std::filesystem::path::preferred_separator;
 
@@ -55,6 +57,10 @@ struct VerificationContext {
 
   // Whether to use Vivado FPU for floating-point operations
   bool vivadoFPU;
+
+  // Directory of the simulation libraries of the Vivado IP cores, one
+  // subdirectory per library; only used with the Vivado FPU
+  std::string vivadoSimLibDir;
 
   // Wheter to use VHDL or VERILOG for the testbench
   HdlType simLanguage;
