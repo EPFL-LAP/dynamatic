@@ -25,7 +25,7 @@ module ENTITY_NAME #(
   wire [ DATA_TYPE + 1 :0] ip_lhs, ip_rhs;
   wire [ 7 :0] ip_result;
   reg [7:0] opcode;
-  wire join_valid, oehb_ready;
+  wire join_valid;
 
   reg [10*8 : 0] cmp_predicate = "COMPARATOR";
 
@@ -34,7 +34,7 @@ module ENTITY_NAME #(
     .SIZE(2)
   ) join_inputs (
     .ins_valid  ({rhs_valid, lhs_valid}),
-    .outs_ready (oehb_ready             ),
+    .outs_ready (result_ready           ),
     .ins_ready  ({rhs_ready, lhs_ready}  ),
     .outs_valid (join_valid             )
   );
@@ -120,25 +120,8 @@ module ENTITY_NAME #(
     end
   end
 
-  // The IP core is combinational, behind input registers as in the VHDL
-  // backend: a latency of 1 cycle, which the OEHB propagates for the valid.
-  reg [DATA_TYPE - 1 : 0] lhs_r, rhs_r;
-
-  always @(posedge clk) begin
-    if (oehb_ready) begin
-      lhs_r <= lhs;
-      rhs_r <= rhs;
-    end
-  end
-
-  oehb_dataless oehb_inst (
-    .clk        ( clk ),
-    .rst        ( rst ),
-    .ins_valid  ( join_valid ),
-    .ins_ready  ( oehb_ready ),
-    .outs_valid ( result_valid ),
-    .outs_ready ( result_ready )
-  );
+  // The IP core is combinational: the join forwards the handshake.
+  assign result_valid = join_valid;
 
   // The Vivado IP core, in the precision of the operands; tools/backend/vivado-ip
   // has the scripts that create them.
@@ -146,9 +129,9 @@ module ENTITY_NAME #(
     if (DATA_TYPE == 64) begin : double_precision
       cmpf_vitis_hls_double_precision_lat_0 core_u (
         .s_axis_a_tvalid         ( 1'b1 ),
-        .s_axis_a_tdata          ( lhs_r ),
+        .s_axis_a_tdata          ( lhs ),
         .s_axis_b_tvalid         ( 1'b1 ),
-        .s_axis_b_tdata          ( rhs_r ),
+        .s_axis_b_tdata          ( rhs ),
         .s_axis_operation_tvalid ( 1'b1 ),
         .s_axis_operation_tdata  ( opcode ),
         .m_axis_result_tvalid    ( ),
@@ -157,9 +140,9 @@ module ENTITY_NAME #(
     end else begin : single_precision
       cmpf_vitis_hls_single_precision_lat_0 core_u (
         .s_axis_a_tvalid         ( 1'b1 ),
-        .s_axis_a_tdata          ( lhs_r ),
+        .s_axis_a_tdata          ( lhs ),
         .s_axis_b_tvalid         ( 1'b1 ),
-        .s_axis_b_tdata          ( rhs_r ),
+        .s_axis_b_tdata          ( rhs ),
         .s_axis_operation_tvalid ( 1'b1 ),
         .s_axis_operation_tdata  ( opcode ),
         .m_axis_result_tvalid    ( ),
