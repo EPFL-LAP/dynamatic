@@ -1,7 +1,7 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-entity mulf_arch_32_3_689000 is
+entity mulf_arch_32_3_646000 is
   generic (
     DATA_TYPE : integer
   );
@@ -22,7 +22,7 @@ entity mulf_arch_32_3_689000 is
   );
 end entity;
 
-architecture arch_32_3_689000 of mulf_arch_32_3_689000 is
+architecture arch_32_3_646000 of mulf_arch_32_3_646000 is
     
     
     -- legacy comment : main_component went here in component based version
@@ -98,7 +98,7 @@ architecture arch_32_3_689000 of mulf_arch_32_3_689000 is
                     R => result
                 );
 
-        operator : entity work.FloatingPointMultiplier_32_3_689000(arch)
+        operator : entity work.FloatingPointMultiplier_32_3_646000(arch)
         port map (
             clk   => clk,
             ce_1 => oehb_ready,
@@ -113,7 +113,7 @@ end architecture;
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-entity mulf_arch_64_3_753000 is
+entity mulf_arch_64_3_825000 is
   generic (
     DATA_TYPE : integer
   );
@@ -134,7 +134,7 @@ entity mulf_arch_64_3_753000 is
   );
 end entity;
 
-architecture arch_64_3_753000 of mulf_arch_64_3_753000 is
+architecture arch_64_3_825000 of mulf_arch_64_3_825000 is
     
     
     -- legacy comment : main_component went here in component based version
@@ -167,7 +167,7 @@ architecture arch_64_3_753000 of mulf_arch_64_3_753000 is
       ins_ready(1) => rhs_ready
     );
 
-        buff: entity work.delay_buffer(arch) generic map(2)
+        buff: entity work.delay_buffer(arch) generic map(3)
         port map(clk,
                 rst,
                 join_valid,
@@ -210,12 +210,13 @@ architecture arch_64_3_753000 of mulf_arch_64_3_753000 is
                     R => result
                 );
 
-        operator : entity work.FloatingPointMultiplier_64_3_753000(arch)
+        operator : entity work.FloatingPointMultiplier_64_3_825000(arch)
         port map (
             clk   => clk,
             ce_1 => oehb_ready,
             ce_2 => oehb_ready,
             ce_3 => oehb_ready,
+            ce_4 => oehb_ready,
             X     => ip_lhs,
             Y     => ip_rhs,
             R     => ip_result

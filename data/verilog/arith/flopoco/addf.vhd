@@ -1,7 +1,7 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-entity addf_arch_32_3_478000 is
+entity addf_arch_32_3_836000 is
   generic (
     DATA_TYPE : integer
   );
@@ -22,7 +22,7 @@ entity addf_arch_32_3_478000 is
   );
 end entity;
 
-architecture arch_32_3_478000 of addf_arch_32_3_478000 is
+architecture arch_32_3_836000 of addf_arch_32_3_836000 is
     
     
     -- legacy comment : main_component went here in component based version
@@ -55,7 +55,7 @@ architecture arch_32_3_478000 of addf_arch_32_3_478000 is
       ins_ready(1) => rhs_ready
     );
 
-        buff: entity work.delay_buffer(arch) generic map(4)
+        buff: entity work.delay_buffer(arch) generic map(5)
         port map(clk,
                 rst,
                 join_valid,
@@ -98,7 +98,7 @@ architecture arch_32_3_478000 of addf_arch_32_3_478000 is
                     R => result
                 );
 
-        operator : entity work.FloatingPointAdder_32_3_478000(arch)
+        operator : entity work.FloatingPointAdder_32_3_836000(arch)
         port map (
             clk   => clk,
             ce_1 => oehb_ready,
@@ -106,6 +106,7 @@ architecture arch_32_3_478000 of addf_arch_32_3_478000 is
             ce_3 => oehb_ready,
             ce_4 => oehb_ready,
             ce_5 => oehb_ready,
+            ce_6 => oehb_ready,
             X     => ip_lhs,
             Y     => ip_rhs,
             R     => ip_result
@@ -115,7 +116,7 @@ end architecture;
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-entity addf_arch_64_3_625000 is
+entity addf_arch_64_3_343000 is
   generic (
     DATA_TYPE : integer
   );
@@ -136,7 +137,7 @@ entity addf_arch_64_3_625000 is
   );
 end entity;
 
-architecture arch_64_3_625000 of addf_arch_64_3_625000 is
+architecture arch_64_3_343000 of addf_arch_64_3_343000 is
     
     
     -- legacy comment : main_component went here in component based version
@@ -169,7 +170,7 @@ architecture arch_64_3_625000 of addf_arch_64_3_625000 is
       ins_ready(1) => rhs_ready
     );
 
-        buff: entity work.delay_buffer(arch) generic map(6)
+        buff: entity work.delay_buffer(arch) generic map(10)
         port map(clk,
                 rst,
                 join_valid,
@@ -212,7 +213,7 @@ architecture arch_64_3_625000 of addf_arch_64_3_625000 is
                     R => result
                 );
 
-        operator : entity work.FloatingPointAdder_64_3_625000(arch)
+        operator : entity work.FloatingPointAdder_64_3_343000(arch)
         port map (
             clk   => clk,
             ce_1 => oehb_ready,
@@ -222,6 +223,10 @@ architecture arch_64_3_625000 of addf_arch_64_3_625000 is
             ce_5 => oehb_ready,
             ce_6 => oehb_ready,
             ce_7 => oehb_ready,
+            ce_8 => oehb_ready,
+            ce_9 => oehb_ready,
+            ce_10 => oehb_ready,
+            ce_11 => oehb_ready,
             X     => ip_lhs,
             Y     => ip_rhs,
             R     => ip_result

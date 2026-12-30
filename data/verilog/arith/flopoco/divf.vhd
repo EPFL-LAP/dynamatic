@@ -1,7 +1,7 @@
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-entity divf_arch_32_3_549000 is
+entity divf_arch_32_3_724000 is
   generic (
     DATA_TYPE : integer
   );
@@ -22,7 +22,7 @@ entity divf_arch_32_3_549000 is
   );
 end entity;
 
-architecture arch_32_3_549000 of divf_arch_32_3_549000 is
+architecture arch_32_3_724000 of divf_arch_32_3_724000 is
     
     
     -- legacy comment : main_component went here in component based version
@@ -98,7 +98,7 @@ architecture arch_32_3_549000 of divf_arch_32_3_549000 is
                     R => result
                 );
 
-        operator : entity work.FloatingPointDivider_32_3_549000(arch)
+        operator : entity work.FloatingPointDivider_32_3_724000(arch)
         port map (
             clk   => clk,
             ce_1 => oehb_ready,
@@ -125,7 +125,7 @@ end architecture;
 library ieee;
 use ieee.std_logic_1164.all;
 use ieee.numeric_std.all;
-entity divf_arch_64_3_904000 is
+entity divf_arch_64_3_862000 is
   generic (
     DATA_TYPE : integer
   );
@@ -146,7 +146,7 @@ entity divf_arch_64_3_904000 is
   );
 end entity;
 
-architecture arch_64_3_904000 of divf_arch_64_3_904000 is
+architecture arch_64_3_862000 of divf_arch_64_3_862000 is
     
     
     -- legacy comment : main_component went here in component based version
@@ -179,7 +179,7 @@ architecture arch_64_3_904000 of divf_arch_64_3_904000 is
       ins_ready(1) => rhs_ready
     );
 
-        buff: entity work.delay_buffer(arch) generic map(43)
+        buff: entity work.delay_buffer(arch) generic map(48)
         port map(clk,
                 rst,
                 join_valid,
@@ -222,7 +222,7 @@ architecture arch_64_3_904000 of divf_arch_64_3_904000 is
                     R => result
                 );
 
-        operator : entity work.FloatingPointDivider_64_3_904000(arch)
+        operator : entity work.FloatingPointDivider_64_3_862000(arch)
         port map (
             clk   => clk,
             ce_1 => oehb_ready,
@@ -269,6 +269,11 @@ architecture arch_64_3_904000 of divf_arch_64_3_904000 is
             ce_42 => oehb_ready,
             ce_43 => oehb_ready,
             ce_44 => oehb_ready,
+            ce_45 => oehb_ready,
+            ce_46 => oehb_ready,
+            ce_47 => oehb_ready,
+            ce_48 => oehb_ready,
+            ce_49 => oehb_ready,
             X     => ip_lhs,
             Y     => ip_rhs,
             R     => ip_result
