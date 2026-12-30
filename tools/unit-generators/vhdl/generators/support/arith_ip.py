@@ -149,7 +149,8 @@ def generate_vivado_ip_conversion_wrapper(name,
             is zero-extended.
         output_bitwidth: Bitwidth of the output channel.
         latency: Latency of the unit, which the wrapper's input register and
-            the IP core make up.
+            the IP core make up; 0 for a combinational IP core (extf, truncf),
+            whose wrapper has no register, and so no clock.
         extra_signals: Extra signals on input/output channels, from IR.
 
     Returns:
@@ -166,15 +167,18 @@ def generate_vivado_ip_conversion_wrapper(name,
   signal ip_ins : std_logic_vector({ip_input_bitwidth} - 1 downto 0);
     """
 
+    # The pipelined wrappers stall with the valid propagation buffer.
+    clock_ports = "" if latency == 0 else """clk   => clk,
+      reset => rst,
+      ce    => valid_buffer_ready,
+      """
+
     body = f"""
   ip_ins <= std_logic_vector(resize(unsigned(ins), {ip_input_bitwidth}));
 
   {handshake_op}_vitis_hls_wrapper_U1 : entity work.{handshake_op}_vitis_hls_wrapper
     port map(
-      clk   => clk,
-      reset => rst,
-      ce    => valid_buffer_ready,
-      din0  => ip_ins,
+      {clock_ports}din0  => ip_ins,
       dout  => outs
     );
     """

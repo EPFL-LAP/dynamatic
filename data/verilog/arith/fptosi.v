@@ -87,19 +87,13 @@ module fptosi #(
     // -----------------------------------------------------
     // Output OEHB
     // -----------------------------------------------------
-    wire [31:0] oehb_dataOut;
-
-    oehb #(
-        .DATA_TYPE(DATA_TYPE)
-    ) oehb_inst (
+    oehb_dataless oehb_inst (
         .clk        (clk),
         .rst        (rst),
         .ins_valid  (buff_valid),
         .outs_ready (outs_ready),
         .outs_valid (outs_valid),
-        .ins_ready  (oehb_ready),
-        .ins        (32'd0),
-        .outs       (oehb_dataOut)
+        .ins_ready  (oehb_ready)
     );
 
     assign ins_ready = oehb_ready;

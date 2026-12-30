@@ -355,7 +355,6 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/truncf.v",
-    "dependencies": ["oehb"],
     "hdl": "verilog"
   },
   {
@@ -384,7 +383,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/sitofp.v",
-    "dependencies": ["oehb"],
+    "dependencies": ["delay_buffer", "oehb_dataless"],
     "hdl": "verilog"
   },
   {
@@ -404,7 +403,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/uitofp.v",
-    "dependencies": ["oehb"],
+    "dependencies": ["delay_buffer", "oehb_dataless"],
     "hdl": "verilog"
   },
   {
@@ -413,7 +412,7 @@
       { "name": "DATA_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 }
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/fptosi.v",
-    "dependencies": ["delay_buffer", "oehb"],
+    "dependencies": ["delay_buffer", "oehb_dataless"],
     "hdl": "verilog"
   },
   {
@@ -458,7 +457,6 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/extf.v",
-    "dependencies": ["oehb"],
     "hdl": "verilog"
   },
   {

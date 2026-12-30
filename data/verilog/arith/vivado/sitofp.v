@@ -1,6 +1,8 @@
 `timescale 1ns/1ps
-// sitofp with the Vivado floating-point IP core sitofp_vitis_hls_single_precision_lat_5;
-// tools/backend/vivado-ip has the script that creates it.
+// sitofp with the Vivado floating-point IP core sitofp_vitis_hls_single_precision_lat_5
+// (tools/backend/vivado-ip has the script that creates it), behind an input
+// register, as in the VHDL backend: a latency of 6 cycles, 1 in the input
+// register and 5 in the IP core.
 module sitofp #(
   parameter DATA_TYPE = 32
 )(
@@ -11,40 +13,48 @@ module sitofp #(
   input  ins_valid,
   output ins_ready,
   // output channel
-  output [32 - 1 : 0] outs,
+  output [31 : 0] outs,
   output outs_valid,
   input  outs_ready
 );
 
-  wire oehb_ready, ip_valid;
-  wire [32 - 1 : 0] ip_ins;
-  wire [32 - 1 : 0] ip_outs;
+  wire oehb_ready, buff_valid;
+  reg [31 : 0] ins_r;
 
-  assign ip_ins = ins;
-  assign ins_ready = oehb_ready;
+  always @(posedge clk) begin
+    if (oehb_ready)
+      ins_r <= ins;
+  end
 
-  // The IP core's pipeline (5 cycles) stalls with the output buffer, and the
-  // output buffer adds 1 cycle to the latency.
   sitofp_vitis_hls_single_precision_lat_5 core_u (
     .aclk                 ( clk ),
     .aclken               ( oehb_ready ),
-    .s_axis_a_tvalid      ( ins_valid ),
-    .s_axis_a_tdata       ( ip_ins ),
-    .m_axis_result_tvalid ( ip_valid ),
-    .m_axis_result_tdata  ( ip_outs )
+    .s_axis_a_tvalid      ( 1'b1 ),
+    .s_axis_a_tdata       ( ins_r ),
+    .m_axis_result_tvalid ( ),
+    .m_axis_result_tdata  ( outs )
   );
 
-  oehb #(
-    .DATA_TYPE(32)
-  ) oehb_U (
+  // delay_buffer has the latency minus 1 cycle, and the OEHB the remaining one.
+  delay_buffer #(
+    .SIZE(6 - 1)
+  ) buff (
+    .clk       ( clk ),
+    .rst       ( rst ),
+    .valid_in  ( ins_valid ),
+    .ready_in  ( oehb_ready ),
+    .valid_out ( buff_valid )
+  );
+
+  oehb_dataless oehb_inst (
     .clk        ( clk ),
     .rst        ( rst ),
-    .ins        ( ip_outs ),
-    .ins_valid  ( ip_valid ),
+    .ins_valid  ( buff_valid ),
     .ins_ready  ( oehb_ready ),
-    .outs       ( outs ),
     .outs_valid ( outs_valid ),
     .outs_ready ( outs_ready )
   );
+
+  assign ins_ready = oehb_ready;
 
 endmodule
