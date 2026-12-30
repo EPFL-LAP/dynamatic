@@ -1,0 +1,15 @@
+// A circuit without floating-point units is simulated without the Vivado
+// IP cores, even when the generator of the floating-point units is Vivado:
+// none of their checks applies.
+
+// RUN: rm -rf %t && mkdir -p %t/dynamatic %t/src %t/out/comp
+// RUN: ln -s %dynamatic-src-root/tools %t/dynamatic/tools
+// RUN: echo '%%0 = addi %%a, %%b' > %t/out/comp/handshake_export.mlir
+
+// Arguments: Dynamatic directory, source directory, output directory, kernel
+// name, Vivado path, use of Vivado's floating-point units, simulator, HDL,
+// timeout in cycles.
+// The simulation fails later, as the directories have no kernel.
+// RUN: not bash %dynamatic-src-root/tools/dynamatic/scripts/simulate.sh %t/dynamatic %t/src %t/out kernel %t/vivado true ghdl vhdl 1000 2>&1 | FileCheck %s
+
+// CHECK-NOT: Vivado

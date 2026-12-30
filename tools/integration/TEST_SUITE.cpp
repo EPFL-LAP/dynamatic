@@ -152,6 +152,9 @@ struct IntegrationTest {
   std::string milpSolver = "gurobi";
   std::string bufferAlgorithm = "fpga20";
   unsigned clockPeriod = 5;
+  // The floating-point units: FloPoCo's, which need no Vivado installation,
+  // rather than the frontend's default (the Vivado IP cores).
+  std::string fpUnitsGenerator = "flopoco";
   // Insert an II monitor per loop of the circuit.
   bool instrumentII = false;
   // Size the LSQs from the buffer placement CFDFCs.
@@ -189,6 +192,7 @@ int IntegrationTest::run() {
   scriptFile << "set-dynamatic-path " << DYNAMATIC_ROOT << std::endl
              << "set-src " << cSourcePath.string() << std::endl
              << "set-clock-period " << this->clockPeriod << std::endl
+             << "set-fp-units-generator " << this->fpUnitsGenerator << std::endl
              << "set-output-dir " << outputDirName << std::endl;
 
   // clang-format off

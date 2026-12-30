@@ -81,7 +81,7 @@ static cl::opt<std::string> outputDir(cl::Positional,
                                       cl::cat(mainCategory));
 
 static cl::opt<std::string>
-    fpuImpl("fpu-impl", cl::init("flopoco"),
+    fpuImpl("fpu-impl", cl::init("vivado"),
             cl::desc("Implementation of the floating-point units: flopoco or "
                      "vivado (the Vivado IP cores)"),
             cl::cat(mainCategory));

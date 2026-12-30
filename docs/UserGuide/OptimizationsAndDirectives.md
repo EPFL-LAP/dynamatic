@@ -71,7 +71,7 @@ void kernel(int out[N]) {
 > Partitioning only pays off when the bank of each access can be determined at compile time, i.e., when the index is an affine function of the loop counter and the unroll factor is a multiple of the partition factor. For data-dependent indices such as `a[idx[i]]`, the bank is selected at runtime by a branch per access. The result stays correct, but concurrent accesses can still hit the same bank, which limits the speedup.
 
 ### Adjusting Design to Specific Hardware: Floating Point IPs
-Dynamatic uses open-source [FloPoCo](https://flopoco.org/) components proprietory [Vivado](https://docs.amd.com/v/u/en-US/pg060-floating-point) to allow users to customize their floating point units. For instructions on how to achieve this, see [the floating point units guide](../DeveloperGuide/Specs/FloatingPointUnits.md). Floating point units can be selected using the `set-fp-units-generator <flopoco|vivado>` command as shown in the [command reference](../UserGuide/CommandReference.md).
+Dynamatic uses proprietary [Vivado](https://docs.amd.com/v/u/en-US/pg060-floating-point) components (the default) or open-source [FloPoCo](https://flopoco.org/) components to allow users to customize their floating point units. For instructions on how to achieve this, see [the floating point units guide](../DeveloperGuide/Specs/FloatingPointUnits.md). Floating point units can be selected using the `set-fp-units-generator <flopoco|vivado>` command as shown in the [command reference](../UserGuide/CommandReference.md).
 
 #### Advantages of Using Vivado Over FloPoCo Floating Point IP
 - Tailored for Xilinx hardware and ideal for industry level projects.

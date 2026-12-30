@@ -109,7 +109,7 @@ struct FrontendState {
   std::optional<std::string> vivadoPathFromEnv = getVivadoPathFromEnv();
   std::string vivadoPath =
       vivadoPathFromEnv.value_or("/tools/Xilinx/Vivado/2019.1/");
-  std::string fpUnitsGenerator = "flopoco";
+  std::string fpUnitsGenerator = "vivado";
   llvm::StringLiteral hdl = VHDL;
   // By default, the clock period is 4 ns
   double targetCP = 4.0;
@@ -267,8 +267,8 @@ public:
       : Command("set-fp-units-generator",
                 "Sets the floating-point units generator to use", state) {
     addPositionalArg({"generator",
-                      "floating-point units generator, values are 'flopoco' "
-                      "(default option) or 'vivado'"});
+                      "floating-point units generator, values are 'vivado' "
+                      "(default option) or 'flopoco'"});
   }
 
   CommandResult execute(CommandArguments &args) override;
