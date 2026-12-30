@@ -28,7 +28,10 @@ add_mlir_library(BanbaDialect
   units/older-load-check/ConstructSharedOlderLoadCheck.cpp
   units/store-issue/ConstructSharedStoreIssue.cpp
   units/store-data-ready/ConstructSharedStoreDataReady.cpp
-  passes/LowerToHw.cpp
+  units/memory-control-fsm/ConstructMemoryControlFsm.cpp
+  units/bram-handshake/ConstructBramHandshake.cpp
+  generation-steps/LowerToHw.cpp
+  generation-steps/CreateTopModule.cpp
 
   DEPENDS
   BanbaIncGen
@@ -42,7 +45,7 @@ add_mlir_library(BanbaDialect
 target_include_directories(BanbaDialect PUBLIC
   ${CIRCT_INCLUDE_DIRS}
   ${CMAKE_CURRENT_SOURCE_DIR}/dialect
-  ${CMAKE_CURRENT_SOURCE_DIR}/passes
+  ${CMAKE_CURRENT_SOURCE_DIR}/generation-steps
   # The generated files are written to the build folder
   ${CMAKE_CURRENT_BINARY_DIR}/dialect
 )

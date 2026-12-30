@@ -37,11 +37,20 @@ public:
     builder.setInsertionPoint(banbaOutput);
 
     // The LSQ operation holds the two configs.
-    // 'op' is the LSQ operation, or is inside the LSQ operation.
-    LsqOp lsqOp = llvm::dyn_cast<LsqOp>(op);
-    if (!lsqOp)
-      lsqOp = op->getParentOfType<LsqOp>();
-    assert(lsqOp && "the operation is not inside an LSQ operation");
+    auto topModule = op->getParentOfType<circt::hw::HWModuleOp>();
+    assert(topModule && "BanbaSugarScope assumes every operation "
+                        "is inside a single top hw.module");
+
+    LsqOp lsqOp;
+    for (mlir::Operation &topLevelOp : *topModule.getBodyBlock()) {
+      if (auto found = llvm::dyn_cast<LsqOp>(&topLevelOp)) {
+        assert(!lsqOp &&
+               "BanbaSugarScope assumes there is a single LSQ operation "
+               "inside the top hw.module");
+        lsqOp = found;
+      }
+    }
+    assert(lsqOp && "the top hw.module has no LSQ operation");
 
     archConfig = lsqOp.getArch();
     kernelConfig = lsqOp.getKernel();

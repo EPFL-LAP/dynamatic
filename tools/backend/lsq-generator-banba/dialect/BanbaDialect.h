@@ -95,9 +95,9 @@ std::optional<llvm::StringRef> getOutputFile(mlir::Operation *op);
 
 /// Specifies the SystemVerilog file of a unit,
 /// so that a large unit is printed into a file of its own.
+/// This function can only be called while a BanbaSugarScope is active.
 ///
 /// - 'op' is the unit.
-///   'op' must be inside the LSQ operation.
 /// - 'suffix' is the end of the name of the file.
 ///   e.g. with 'suffix' "group_allocator" in the LSQ "lsq1",
 ///        the file is "handshake_lsq1_group_allocator.sv"
