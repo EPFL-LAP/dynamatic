@@ -1,4 +1,8 @@
 `timescale 1ns/1ps
+// addf with the Vivado floating-point IP cores, in the precision of the
+// operands (tools/backend/vivado-ip has the scripts that create them), behind
+// input registers, as in the VHDL backend: a latency of 1 cycle in the input
+// registers and the IP core's (`lat_` in its name).
 module addf #(
   parameter DATA_TYPE = 32
 )(
@@ -16,17 +20,12 @@ module addf #(
   output lhs_ready,
   output rhs_ready
 );
-  
-  // Assert that DATA_TYPE is 32
-  //assert(DATA_TYPE == 32) else $error("addf currently only supports 32-bit floating point operands");
-  
-  wire join_valid, oehb_ready, buff_valid;
-  wire [ DATA_TYPE - 1 :0] tmp_result;
-  // intermediate input signals for IEEE-754 to Flopoco-simple-float conversion
-  wire [ DATA_TYPE + 1 :0] ip_lhs, ip_rhs;
 
-  // intermediate output signal for Flopoco-simple-float to IEEE-754 conversion
-  wire [ DATA_TYPE + 1 :0] ip_result;
+  // Latency of the unit, as in the timing file.
+  localparam LATENCY = DATA_TYPE == 64 ? 12 : 9;
+
+  wire join_valid, oehb_ready, buff_valid;
+  reg [DATA_TYPE - 1 : 0] lhs_r, rhs_r;
 
   // Instantiate the join node
   join_type #(
@@ -38,45 +37,57 @@ module addf #(
     .outs_valid (join_valid             )
   );
 
-  oehb #(
-    .DATA_TYPE(DATA_TYPE)
-  ) oehb_lhs (
-    .clk(clk),
-    .rst(rst),
-    .ins(tmp_result),
-    .ins_valid(buff_valid),
-    .ins_ready(oehb_ready),
-    .outs(result),
-    .outs_valid(result_valid),
-    .outs_ready(result_ready)
-  ); 
+  always @(posedge clk) begin
+    if (oehb_ready) begin
+      lhs_r <= lhs;
+      rhs_r <= rhs;
+    end
+  end
 
-  // The Vivado IP core, in the precision of the operands; tools/backend/vivado-ip
-  // has the scripts that create them.
   generate
     if (DATA_TYPE == 64) begin : double_precision
       addf_vitis_hls_double_precision_lat_11 core_u (
         .aclk                 ( clk ),
         .aclken               ( oehb_ready ),
-        .s_axis_a_tvalid      ( join_valid ),
-        .s_axis_a_tdata       ( lhs ),
-        .s_axis_b_tvalid      ( join_valid ),
-        .s_axis_b_tdata       ( rhs ),
-        .m_axis_result_tvalid ( buff_valid ),
-        .m_axis_result_tdata  ( tmp_result )
+        .s_axis_a_tvalid      ( 1'b1 ),
+        .s_axis_a_tdata       ( lhs_r ),
+        .s_axis_b_tvalid      ( 1'b1 ),
+        .s_axis_b_tdata       ( rhs_r ),
+        .m_axis_result_tvalid ( ),
+        .m_axis_result_tdata  ( result )
       );
     end else begin : single_precision
       addf_vitis_hls_single_precision_lat_8 core_u (
         .aclk                 ( clk ),
         .aclken               ( oehb_ready ),
-        .s_axis_a_tvalid      ( join_valid ),
-        .s_axis_a_tdata       ( lhs ),
-        .s_axis_b_tvalid      ( join_valid ),
-        .s_axis_b_tdata       ( rhs ),
-        .m_axis_result_tvalid ( buff_valid ),
-        .m_axis_result_tdata  ( tmp_result )
+        .s_axis_a_tvalid      ( 1'b1 ),
+        .s_axis_a_tdata       ( lhs_r ),
+        .s_axis_b_tvalid      ( 1'b1 ),
+        .s_axis_b_tdata       ( rhs_r ),
+        .m_axis_result_tvalid ( ),
+        .m_axis_result_tdata  ( result )
       );
     end
   endgenerate
+
+  // delay_buffer has the latency minus 1 cycle, and the OEHB the remaining one.
+  delay_buffer #(
+    .SIZE(LATENCY - 1)
+  ) buff (
+    .clk       ( clk ),
+    .rst       ( rst ),
+    .valid_in  ( join_valid ),
+    .ready_in  ( oehb_ready ),
+    .valid_out ( buff_valid )
+  );
+
+  oehb_dataless oehb_inst (
+    .clk        ( clk ),
+    .rst        ( rst ),
+    .ins_valid  ( buff_valid ),
+    .ins_ready  ( oehb_ready ),
+    .outs_valid ( result_valid ),
+    .outs_ready ( result_ready )
+  );
 
 endmodule

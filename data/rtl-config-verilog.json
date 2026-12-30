@@ -17,7 +17,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/addf.v",
-    "dependencies": ["join_type", "delay_buffer", "oehb"],
+    "dependencies": ["join_type", "delay_buffer", "oehb_dataless"],
     "hdl": "verilog"
   },
   {
@@ -68,7 +68,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generator": "\"$DYNAMATIC/bin/generators/rtl-cmpf-generator\" \"$DYNAMATIC/data/verilog/arith/vivado/cmpf.v\" \"$OUTPUT_DIR/$MODULE_NAME.v\" $MODULE_NAME $PREDICATE",
-    "dependencies": ["join_type"],
+    "dependencies": ["join_type", "oehb_dataless"],
     "hdl": "verilog"
   },
   {
@@ -123,7 +123,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/divf.v",
-    "dependencies": ["join_type", "delay_buffer", "oehb"],
+    "dependencies": ["join_type", "delay_buffer", "oehb_dataless"],
     "hdl": "verilog"
   },
   {
@@ -234,7 +234,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/mulf.v",
-    "dependencies": ["join_type", "delay_buffer", "oehb"],
+    "dependencies": ["join_type", "delay_buffer", "oehb_dataless"],
     "hdl": "verilog"
   },
   {
@@ -316,7 +316,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/vivado/subf.v",
-    "dependencies": ["join_type", "delay_buffer", "oehb"],
+    "dependencies": ["join_type", "delay_buffer", "oehb_dataless"],
     "hdl": "verilog"
   },
   {
