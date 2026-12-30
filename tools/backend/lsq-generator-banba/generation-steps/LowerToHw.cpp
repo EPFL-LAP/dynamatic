@@ -221,7 +221,6 @@ static circt::hw::HWModuleOp createHWModule(OpBuilder &builder, ModuleOp modOp,
 /// Creates a hw.instance of 'hwMod' in place of 'op', and erases 'op'.
 ///
 /// - 'op' is a Banba operation.
-///   'op' must be inside another Banba operation.
 /// - 'hwMod' is a hw.module with the same inputs and outputs as 'op'.
 /// - 'moduleName' is the name of 'hwMod'.
 /// - 'lsqName' is the name of the LSQ, which 'moduleName' starts with.
@@ -252,30 +251,6 @@ static void replaceWithInst(OpBuilder &builder, ConstructsRegion op,
   // 'op' is then unused, so we erase 'op'.
   op->replaceAllUsesWith(instance.getResults());
   op->erase();
-}
-
-/// Erases the top-level operation and the banba.placeholder at each of its
-/// inputs, so that only hw.module operations are left in the module.
-///
-/// - 'op' is the top-level operation:
-///   the Banba operation that is not inside another Banba operation.
-/// - 'createHWModule' must already have created a hw.module from 'op'.
-/// - Each input of 'op' must be a banba.placeholder.
-static void eraseTopLevelOp(ConstructsRegion op) {
-  // The banba.placeholder at each input of 'op'.
-  SmallVector<Operation *> placeholders;
-  for (Value input : op->getOperands()) {
-    Operation *placeholder = input.getDefiningOp();
-    assert(placeholder && isa<PlaceholderOp>(placeholder) &&
-           "each input of a top-level operation must be a banba.placeholder");
-    placeholders.push_back(placeholder);
-  }
-
-  // We erase 'op' before each banba.placeholder:
-  // MLIR does not allow us to erase an operation whose output is still used.
-  op->erase();
-  for (Operation *placeholder : placeholders)
-    placeholder->erase();
 }
 
 /// Replaces each banba.placeholder in a hw.module with a zero of the same type,
@@ -374,11 +349,7 @@ handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
     if (key)
       sharedModules[*key] = hwMod;
 
-    // 'op' is the top-level operation if 'op' is directly in 'modOp'.
-    if (op->getParentOp() == modOp.getOperation())
-      eraseTopLevelOp(op);
-    else
-      replaceWithInst(builder, op, hwMod, moduleName, lsqName);
+    replaceWithInst(builder, op, hwMod, moduleName, lsqName);
   }
 }
 
@@ -393,7 +364,15 @@ void banba::lowerToHw(ModuleOp modOp, StringRef lsqName) {
   llvm::StringMap<unsigned> counts;
   llvm::DenseMap<SharedModuleKey, circt::hw::HWModuleOp> sharedModules;
 
-  for (Operation &op : llvm::make_early_inc_range(*modOp.getBody()))
+  // 'topModule' is the top hw.module that 'createTopModule' created.
+  // The top hw.module is the only operation in 'modOp'.
+  auto topModule = cast<circt::hw::HWModuleOp>(&modOp.getBody()->front());
+
+  // The top hw.module goes to the SystemVerilog file of the LSQ.
+  setOutputFileInHW(topModule, baseOutputFile);
+
+  // The Banba operations are directly inside the top hw.module.
+  for (Operation &op : llvm::make_early_inc_range(*topModule.getBodyBlock()))
     if (auto banbaOp = llvm::dyn_cast<ConstructsRegion>(&op))
       handleOp(builder, modOp, banbaOp, lsqName, counts, sharedModules,
                baseOutputFile);

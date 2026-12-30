@@ -197,5 +197,7 @@ include "../units/get-store-info/GetStoreInfoOps.td"
 include "../units/older-load-check/OlderLoadCheckOps.td"
 include "../units/store-issue/StoreIssueOps.td"
 include "../units/store-data-ready/StoreDataReadyOps.td"
+include "../units/memory-control-fsm/MemoryControlFsmOps.td"
+include "../units/bram-handshake/BramHandshakeOps.td"
 
 #endif // BANBA_TD

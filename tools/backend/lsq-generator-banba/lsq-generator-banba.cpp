@@ -1,5 +1,6 @@
 #include "BanbaConfig.h"
 #include "BanbaDialect.h"
+#include "CreateTopModule.h"
 #include "LowerToHw.h"
 #include "circt/Conversion/ExportVerilog.h"
 #include "circt/Conversion/SeqToSV.h"
@@ -58,35 +59,12 @@ int main(int argc, char **argv) {
     return 1;
   }
 
-  // Create an empty module
+  // 'createTopModule' creates the MLIR module,
+  // and creates the top hw.module inside that MLIR module.
+  // The top hw.module becomes the RTL unit that Dynamatic instantiates.
+  // The LSQ operation is created inside the top hw.module.
   mlir::OwningOpRef<mlir::ModuleOp> module =
-      mlir::ModuleOp::create(mlir::UnknownLoc::get(&context));
-
-  // Make a builder which creates operations inside the module
-  mlir::OpBuilder builder(&context);
-  builder.setInsertionPointToEnd(module->getBody());
-
-  mlir::Location loc = builder.getUnknownLoc();
-
-  // A placeholder of the expected type for each input of the LSQ
-  llvm::SmallVector<mlir::Value> placeholders;
-  for (mlir::Type type :
-       banba::LsqOp::getExpectedOperandTypes(archConfig, kernelConfig))
-    placeholders.push_back(
-        banba::PlaceholderOp::create(builder, loc, type).getValue());
-
-  banba::LsqOp::Properties properties;
-  properties.arch = archConfig;
-  properties.kernel = kernelConfig;
-
-  // Create the lsq operation, with the two configs as its attributes
-  banba::LsqOp lsqOp = banba::LsqOp::create(
-      builder, loc,
-      banba::LsqOp::getExpectedResultTypes(archConfig, kernelConfig),
-      placeholders, properties);
-
-  // 'constructRegion' creates the operations inside 'lsqOp'.
-  lsqOp.constructRegion();
+      banba::createTopModule(archConfig, kernelConfig);
 
   // 'lowerToHw' converts each Banba operation in 'module' into a hw.module.
   banba::lowerToHw(*module, kernelConfig.getLsqName());

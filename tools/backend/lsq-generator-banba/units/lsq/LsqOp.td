@@ -24,8 +24,7 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       Int:$rd_resp_id,
       Int:$rd_resp_data,
       I1:$wr_req_ready,
-      I1:$wr_resp_valid,
-      Int:$wr_resp_id);
+      I1:$wr_resp_valid);
   let results = (outs
       // To the circuit
       Int:$group_init_ready,
@@ -40,7 +39,6 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       Int:$rd_req_addr,
       I1:$rd_resp_ready,
       I1:$wr_req_valid,
-      Int:$wr_req_id,
       Int:$wr_req_addr,
       Int:$wr_req_data,
       I1:$wr_resp_ready,
@@ -60,7 +58,6 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       unsigned numStPorts = kernelConfig.getNumStPorts();
       unsigned addrWidth = kernelConfig.getAddrWidth();
       unsigned dataWidth = kernelConfig.getDataWidth();
-      unsigned ldPointerWidth = archConfig.getLdPointerWidth();
       unsigned ldPortIdxWidth = kernelConfig.getLdPortIdxWidth();
       return {t.Clock(),                       // clk
               t.Int(1),                        // rst
@@ -77,8 +74,7 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
               t.Int(ldPortIdxWidth),           // rd_resp_id
               t.Int(dataWidth),                // rd_resp_data
               t.Int(1),                        // wr_req_ready
-              t.Int(1),                        // wr_resp_valid
-              t.Int(ldPointerWidth)};          // wr_resp_id
+              t.Int(1)};                       // wr_resp_valid
     }
 
     static SmallVector<Type>
@@ -90,7 +86,6 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
       unsigned numStPorts = kernelConfig.getNumStPorts();
       unsigned addrWidth = kernelConfig.getAddrWidth();
       unsigned dataWidth = kernelConfig.getDataWidth();
-      unsigned ldPointerWidth = archConfig.getLdPointerWidth();
       unsigned ldPortIdxWidth = kernelConfig.getLdPortIdxWidth();
       return {t.Int(numGroups),                // group_init_ready
               t.Int(numLdPorts),               // ld_port_addr_ready
@@ -103,7 +98,6 @@ def Banba_LsqOp : ConfigParamUnit<"lsq"> {
               t.Int(addrWidth),                // rd_req_addr
               t.Int(1),                        // rd_resp_ready
               t.Int(1),                        // wr_req_valid
-              t.Int(ldPointerWidth),           // wr_req_id
               t.Int(addrWidth),                // wr_req_addr
               t.Int(dataWidth),                // wr_req_data
               t.Int(1),                        // wr_resp_ready

@@ -128,7 +128,8 @@
       { "name": "banbaArchConfig", "type": "string", "generic": false },
       { "name": "banbaKernelConfig", "type": "string", "generic": false }
     ],
-    "generator": "\"$DYNAMATIC/bin/generators/lsq-generator-banba\" --arch '$banbaArchConfig' --kernel '$banbaKernelConfig' --sv-dir \"$OUTPUT_DIR\""
+    "generator": "\"$DYNAMATIC/bin/generators/lsq-generator-banba\" --arch '$banbaArchConfig' --kernel '$banbaKernelConfig' --sv-dir \"$OUTPUT_DIR\"",
+    "io-kind": "flat"
   },
   {
     "name": "handshake.ram",

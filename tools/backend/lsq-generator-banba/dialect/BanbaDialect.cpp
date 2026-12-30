@@ -1,4 +1,5 @@
 #include "BanbaDialect.h"
+#include "BanbaSugar.h"
 #include "mlir/IR/Builders.h"
 #include "mlir/IR/BuiltinAttributes.h"
 #include "mlir/IR/OpImplementation.h"
@@ -48,8 +49,7 @@ std::optional<llvm::StringRef> banba::getOutputFile(mlir::Operation *op) {
 }
 
 void banba::setOutputFile(mlir::Operation *op, llvm::StringRef suffix) {
-  LsqOp lsqOp = op->getParentOfType<LsqOp>();
-  llvm::StringRef lsqName = lsqOp.getKernel().getLsqName();
+  llvm::StringRef lsqName = BanbaSugarScope::getKernelConfig().getLsqName();
 
   std::string file = ("handshake_" + lsqName + "_" + suffix + ".sv").str();
 
