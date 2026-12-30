@@ -402,13 +402,13 @@ def FPUImplInterface : OpInterface<"FPUImplInterface"> {
     }]>,
 
 InterfaceMethod<[{
-      Gets the FPU impl. as a FPUImpl named "fpu_impl". Defaults to "FLOPOCO" if not set.
+      Gets the FPU impl. as a FPUImpl named "fpu_impl". Defaults to "VIVADO" if not set.
     }], "FPUImpl", "getFPUImpl", (ins), [{
       Operation *op = $_op.getOperation();
       if (auto attr = op->getAttrOfType<FPUImplAttr>("fpu_impl")) {
         return attr.getValue();
       }
-      return FPUImpl::FLOPOCO;
+      return FPUImpl::VIVADO;
     }]>,
 
   InterfaceMethod<[{

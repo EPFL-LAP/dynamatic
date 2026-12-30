@@ -54,18 +54,36 @@ cp "$DYNAMATIC_DIR/include/dynamatic/Integration.h" "$DYN_INCLUDE_DIR"
 cp "$HDL_DIR/"*.vhd "$COSIM_HDL_SRC_DIR" 2> /dev/null
 cp "$HDL_DIR/"*.v "$COSIM_HDL_SRC_DIR" 2> /dev/null
 
+# Whether the circuit has floating-point units that instantiate the Vivado IP
+# cores: the generator alone does not tell, as a circuit may have no
+# floating-point unit, and then needs none of the checks below
+USES_VIVADO_IP=false
+if [ "$VIVADO_FPU" = "true" ] && \
+    grep -q "fpu_impl<vivado>" "$OUTPUT_DIR/comp/handshake_export.mlir" 2> /dev/null; then
+  USES_VIVADO_IP=true
+fi
+
 # Simulation libraries of the Vivado IP cores, which
 # tools/backend/vivado-ip/generate-ip-cores.sh compiles
 VIVADO_SIM_LIB_DIR="$DYNAMATIC_DIR/build/vivado-ip/modelsim-lib"
-if [ "$VIVADO_FPU" = "true" ]; then
-  # Copy the glbl.v file if Vivado is used for FPU support
-  cp "$VIVADO_PATH/data/verilog/src/glbl.v" "$COSIM_HDL_SRC_DIR/glbl.v" 
+if [ "$USES_VIVADO_IP" = "true" ]; then
+  # The simulation libraries of the IP cores are encrypted, so only the
+  # simulators that Vivado supports can read them
+  [ "$SIMULATOR_NAME" = "vsim" ]
+  exit_on_fail "The Vivado floating-point units can only be simulated with ModelSim/Questa, not $SIMULATOR_NAME.
+  - Simulate with ModelSim/Questa: simulate --simulator vsim
+  - Or use the FloPoCo floating-point units: set-fp-units-generator flopoco"
   [ -d "$VIVADO_SIM_LIB_DIR" ]
   exit_on_fail "The simulation libraries of the Vivado IP cores are not generated in $VIVADO_SIM_LIB_DIR.
   - Generate them once: tools/backend/vivado-ip/generate-ip-cores.sh <path of Vivado>
   - The commands of ModelSim/Questa (vlib, vmap, vcom, and vlog) must be in the path.
   - Instructions: section 7 of docs/UserGuide/AdvancedBuild.md
-  - Online: https://epfl-lap.github.io/dynamatic/UserGuide/AdvancedBuild.html#7-vivado-floating-point-ip-cores"
+  - Online: https://epfl-lap.github.io/dynamatic/UserGuide/AdvancedBuild.html#7-vivado-floating-point-ip-cores
+  - Or use the FloPoCo floating-point units: set-fp-units-generator flopoco"
+  # The global module of the Xilinx primitives, which the IP cores need
+  cp "$VIVADO_PATH/data/verilog/src/glbl.v" "$COSIM_HDL_SRC_DIR/glbl.v" 2> /dev/null
+  exit_on_fail "'$VIVADO_PATH' is not a Vivado installation: it has no data/verilog/src/glbl.v.
+  - Give the directory of the Vivado installation that holds settings64.sh: set-vivado-path <path of Vivado> (e.g., /tools/Xilinx/Vivado/2024.2)"
 fi
 
 # Copy sources to dedicated folder
@@ -102,7 +120,7 @@ exit_on_fail "Failed to run kernel for IO gen." "Ran kernel for IO gen."
 # Simulate and verify design
 echo_info "Launching simulation ($SIMULATOR_NAME)"
 cd "$HLS_VERIFY_DIR"
-if [ "$VIVADO_FPU" = "true" ]; then
+if [ "$USES_VIVADO_IP" = "true" ]; then
   "$HLS_VERIFIER_BIN" \
   --sim-path="$SIM_DIR" \
   --kernel-name="$KERNEL_NAME" \

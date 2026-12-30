@@ -26,7 +26,7 @@ synthesize
 exit
 ```
 
-Dynamatic uses flopoco by default. Vivado's units are single or double precision; their IP cores (one script each in `tools/backend/vivado-ip/ip-cores`) have the latencies that Vitis HLS 2024.2 chooses for a 4 ns clock on xc7k160t.
+Dynamatic uses Vivado's units by default, in single and double precision. The IP cores (one script each in `tools/backend/vivado-ip/ip-cores`) have the latencies that Vitis HLS 2024.2 chooses for a 4 ns clock on xc7k160t.
 
 The option also selects the implementation of the conversions `sitofp`, `uitofp`, `extf`, and `truncf`: with `vivado`, they use the IP cores that Vitis HLS 2025.2 chooses for a 4 ns clock, behind an input register for `sitofp` and `uitofp` (latency 6); those of `extf` and `truncf` are combinational. `fptosi` has a single implementation, in both cases: the IP core rounds to the nearest integer, while C rounds toward zero, so it implements the routine of Vitis HLS instead, in 3 stages (latency 3).
 

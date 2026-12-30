@@ -285,10 +285,10 @@ export SALT_LICENSE_SERVER=/path/to/license/file # looks like this "/home/beta-t
 > You may need only one of the three lines above based on the version of Questa you are using. Refer to the release notes for the version you have installed. Having the three lines poses no issue nonetheless.
 
 ## 7. Vivado Floating-Point IP Cores
-Dynamatic supports floating-point units from two generators (see [Floating Point Units](../DeveloperGuide/Specs/FloatingPointUnits.md)): FloPoCo, the default, which needs no setup, and Vivado.
+Dynamatic supports floating-point units from two generators (see [Floating Point Units](../DeveloperGuide/Specs/FloatingPointUnits.md)): Vivado, the default, and FloPoCo, which needs no setup. Only ModelSim/Questa can simulate Vivado's units; without Vivado, or with another simulator, select FloPoCo's units with `set-fp-units-generator flopoco`.
 
 > [!IMPORTANT]
-> Vivado's floating-point units are proprietary, so Dynamatic does not ship them and `./build.sh` does not generate them. Before using them, you must generate them yourself, once, with your own Vivado installation. Without this step, circuits with Vivado's floating-point units cannot be simulated.
+> Vivado's floating-point units are proprietary, so Dynamatic does not ship them and `./build.sh` does not generate them. Before simulating a circuit with floating-point units, you must generate them yourself, once, with your own Vivado installation. Without this step, circuits with Vivado's floating-point units cannot be simulated; circuits without floating-point units need no setup.
 
 Requirements:
 - A Vivado installation (tested with Vivado 2024.2 and 2025.2).
