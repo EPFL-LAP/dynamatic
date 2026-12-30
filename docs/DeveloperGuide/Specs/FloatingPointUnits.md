@@ -96,20 +96,20 @@ For more information related to timing information, please refer to [this markdo
 
 The FloPoCo cores are generated with FloPoCo 5.0.0 for Kintex7, with `writeEnable=1` (one clock enable per pipeline stage, which the handshake wrapper uses to stall the pipeline), e.g.:
 ```
-flopoco target=Kintex7 frequency=300 writeEnable=1 FPAdd wE=8 wF=23
+flopoco target=Kintex7 frequency=350 writeEnable=1 FPAdd wE=8 wF=23
 ```
 
-FloPoCo's `frequency` is a target for FloPoCo's own delay model, not a guarantee: after place and route, cores generated for 250 MHz do not all meet 4 ns. The model is optimistic for the 64-bit operators, and for the divider, whose digit-selection table Vivado maps to a block RAM with a slow clock-to-output delay. Each core therefore has its own `frequency`: the setting with the lowest latency that meets 4 ns after place and route, with some slack for the placement inside a circuit (measured with the core alone between registers, out of context on xc7k160tfbg484-2, with Vivado 2025.2.1):
+FloPoCo's `frequency` is a target for FloPoCo's own delay model, not a guarantee: after place and route, cores generated for 250 MHz do not all meet 4 ns. Moreover, the first and the last pipeline stage of a core are extended by the IEEE conversions of the handshake wrapper (`InputIEEE` and `OutputIEEE`), which FloPoCo does not see. Each core therefore has its own `frequency`: the setting with the lowest latency for which the unit, as Dynamatic exports it, meets 4 ns with at least 0.1 ns of slack. The unit is measured with the [characterization script](TimingCharacterization.md), which registers every port of the unit and places and routes it out of context (xc7k160tfbg484-2, Vivado 2025.2.1). The slack fluctuates by a few hundred picoseconds from one `frequency` to the next, so a higher `frequency` does not always give a better slack. In the timing file, the internal delay of each core is 4 ns minus this slack.
 
 | Unit | `frequency` (MHz) | Latency (cycles) | Slack at 4 ns (ns) |
 |------|------|------|------|
-| add, 32 bits | 300 | 5 | 0.522 |
-| add, 64 bits | 350 | 7 | 0.375 |
-| mul, 32 bits | 350 | 3 | 0.311 |
-| mul, 64 bits | 350 | 3 | 0.247 |
-| div, 32 bits | 500 | 15 | 0.451 |
-| div, 64 bits | 600 | 44 | 0.096 |
-| cmp, 32 and 64 bits | 0 | 0 | 1.5 |
+| add and sub, 32 bits | 350 | 6 | 0.164 |
+| add and sub, 64 bits | 500 | 11 | 0.657 |
+| mul, 32 bits | 450 | 3 | 0.354 |
+| mul, 64 bits | 425 | 4 | 0.175 |
+| div, 32 bits | 500 | 15 | 0.276 |
+| div, 64 bits | 650 | 49 | 0.138 |
+| cmp, 32 and 64 bits | 0 | 0 | 0.454 |
 
 With `frequency=0`, FloPoCo generates a combinational core without a clock port, which the `cmpf` wrappers expect.
 
