@@ -35,6 +35,7 @@
 #include "llvm/Support/FileSystem.h"
 #include "llvm/Support/InitLLVM.h"
 #include "llvm/Support/Path.h"
+#include "llvm/Support/Process.h"
 #include "llvm/Support/raw_ostream.h"
 #include <algorithm>
 #include <cstddef>
@@ -89,12 +90,25 @@ std::string floatToString(double f, size_t nDecimalPlaces) {
   return ss.str();
 }
 
+/// Returns the Vivado installation in `XILINX_VIVADO`, which Vivado's
+/// `settings64.sh` sets, or nothing when the variable is not set or empty.
+static std::optional<std::string> getVivadoPathFromEnv() {
+  std::optional<std::string> xilinxVivado = Process::GetEnv("XILINX_VIVADO");
+  if (xilinxVivado && xilinxVivado->empty())
+    return std::nullopt;
+  return xilinxVivado;
+}
+
 namespace {
 
 struct FrontendState {
   std::string cwd;
   std::string dynamaticPath;
-  std::string vivadoPath = "/tools/Xilinx/Vivado/2019.1/";
+  // The Vivado installation in `XILINX_VIVADO`, which the frontend falls back
+  // to until `set-vivado-path` gives one; nothing once it does.
+  std::optional<std::string> vivadoPathFromEnv = getVivadoPathFromEnv();
+  std::string vivadoPath =
+      vivadoPathFromEnv.value_or("/tools/Xilinx/Vivado/2019.1/");
   std::string fpUnitsGenerator = "flopoco";
   llvm::StringLiteral hdl = VHDL;
   // By default, the clock period is 4 ns
@@ -105,6 +119,15 @@ struct FrontendState {
   FrontendState(StringRef cwd) : cwd(cwd), dynamaticPath(cwd) {};
 
   bool sourcePathIsSet(StringRef keyword);
+
+  /// Tells the user that a command uses the Vivado installation in
+  /// `XILINX_VIVADO`, when no `set-vivado-path` gave one.
+  void reportVivadoPathFallback() const {
+    if (vivadoPathFromEnv)
+      llvm::outs() << "[INFO] No set-vivado-path: falling back to the Vivado "
+                      "installation in $XILINX_VIVADO, "
+                   << vivadoPath << "\n";
+  }
 
   std::string getScriptsPath() const {
     return dynamaticPath + "/tools/dynamatic/scripts";
@@ -231,7 +254,8 @@ public:
   SetVivadoPath(FrontendState &state)
       : Command("set-vivado-path",
                 "Sets the path to Vivado installation directory", state) {
-    addPositionalArg({"path", "path to Vivado installation directory"});
+    addPositionalArg({"path", "path to Vivado installation directory "
+                              "(default: $XILINX_VIVADO when it is set)"});
   }
 
   CommandResult execute(CommandArguments &args) override;
@@ -671,6 +695,7 @@ CommandResult SetVivadoPath::execute(CommandArguments &args) {
   }
 
   state.vivadoPath = state.makeAbsolutePath(vivadoPath);
+  state.vivadoPathFromEnv = std::nullopt;
   return CommandResult::SUCCESS;
 }
 
@@ -917,6 +942,7 @@ CommandResult Simulate::execute(CommandArguments &args) {
     return CommandResult::FAIL;
   }
 
+  state.reportVivadoPathFallback();
   return execCmd(script, state.dynamaticPath, state.getKernelDir(),
                  state.getOutputDir(), state.getKernelName(), state.vivadoPath,
                  state.fpUnitsGenerator == "vivado" ? "true" : "false",
@@ -947,6 +973,7 @@ CommandResult Synthesize::execute(CommandArguments &args) {
   std::string script =
       state.getScriptsPath() + getSeparator() + "synthesize.sh";
 
+  state.reportVivadoPathFallback();
   return execCmd(script, state.dynamaticPath, state.getOutputDir(),
                  state.getKernelName(), floatToString(state.targetCP, 3),
                  floatToString(state.targetCP / 2, 3), state.vivadoPath);
@@ -960,6 +987,7 @@ CommandResult EstimatePower::execute(CommandArguments &args) {
   std::string script =
       state.dynamaticPath + "/tools/dynamatic/estimate_power/estimate_power.py";
 
+  state.reportVivadoPathFallback();
   // clang-format off
   return execCmd(
     "python", script,
