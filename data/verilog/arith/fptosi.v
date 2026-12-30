@@ -1,3 +1,10 @@
+// fptosi (float32 to int32, rounding toward zero), as Vitis HLS 2025.2
+// implements it (its library routine `generic_cast_IEEE754`, which it
+// schedules in 3 stages at 4 ns): the exponent gives a shift, the shift scales
+// the significand to the integer's magnitude, and the sign negates it. The
+// registers are at the input and between the stages, so the latency is 3.
+// Out-of-range inputs (NaN, infinities, magnitudes of 2^31 or more), for which
+// C leaves the result undefined, give an unspecified result.
 module fptosi #(
     parameter DATA_TYPE = 32
 )(
@@ -20,88 +27,55 @@ module fptosi #(
             $fatal("fptosi only supports 32-bit floating point inputs and outputs.");
     end
 
-    // -----------------------------------------------------
-    // Float32 to Signed Integer Conversion (IEEE-754)
-    // -----------------------------------------------------
+    wire oehb_ready;
+    wire buff_valid;
 
-    wire        sign;
-    wire [7:0]  exp;
-    wire [22:0] frac;
+    // Input register.
+    reg [31:0] ins_r;
 
-    assign sign = ins[31];
-    assign exp  = ins[30:23];
-    assign frac = ins[22:0];
-    reg signed [31:0] magnitude;
+    // Stage 1: the exponent minus its bias (127), in 9 bits (adding 385, which
+    // is 2^9 - 127), whose sign bit tells whether the magnitude is below 1 (a
+    // right shift); the shift amount, 127 - exponent for a right shift,
+    // exponent - 127 otherwise.
+    wire [8:0] unbiased_exp       = {1'b0, ins_r[30:23]} + 9'd385;
+    wire       is_right_shift     = unbiased_exp[8];
+    wire [7:0] right_shift_amount = 8'd127 - ins_r[30:23];
+    wire [8:0] shift_amount       = is_right_shift ? {right_shift_amount[7], right_shift_amount}
+                                                   : unbiased_exp;
+    reg        sign_1, is_right_shift_1;
+    reg  [8:0] shift_amount_1;
+    // The significand with its implicit 1, and a 0 below it, which scales it
+    // by 2^24.
+    reg [24:0] significand_1;
 
-    // true exponent (unbiased)
-    wire signed [9:0] e = exp - 127;
+    // Stage 2: the significand shifted, of which the integer part (the bits 55
+    // to 24) is the magnitude.
+    wire [78:0] significand_79 = {54'b0, significand_1};
+    wire [78:0] shifted = is_right_shift_1 ? significand_79 >> shift_amount_1
+                                           : significand_79 << shift_amount_1;
+    reg        sign_2;
+    reg [31:0] magnitude_2;
 
-    // determine mantissa (with implicit leading 1 for normals)
-    wire [23:0] mantissa = (exp == 0) ? {1'b0, frac} : {1'b1, frac};
-
-    // compute shift amount (positive to left shift, negative to right shift)
-    wire signed [9:0] shift = e - 23;
-
-    reg signed [31:0] int_value;
-
-    always @(*) begin
-        // Special case: zero
-        if (exp == 0 && frac == 0) begin
-            int_value = 0;
-        end
-        // Overflow cases: exponent too large
-        else if (e > 30) begin
-            int_value = sign ? 32'h8000_0000 : 32'h7FFF_FFFF;
-        end
-        // |value| < 1 => truncates to zero
-        else if (e < 0) begin
-            int_value = 0;
-        end 
-        else begin
-            // Shift mantissa safely
-            if (shift >= 0)
-                magnitude = mantissa << shift;
-            else
-                magnitude = mantissa >> (-shift);
-
-            // Apply sign
-            int_value = sign ? -magnitude : magnitude;
-        end
-    end
-
-
-    wire [31:0] converted = int_value;
-
-    // -----------------------------------------------------
-    // 5-stage pipeline
-    // -----------------------------------------------------
-    reg [31:0] q0, q1, q2, q3, q4;
-    wire       buff_valid;
-    wire       oehb_ready;
+    // Stage 3.
+    assign outs = sign_2 ? 32'd0 - magnitude_2 : magnitude_2;
 
     always @(posedge clk) begin
-        if (rst) begin
-            q0 <= 0;
-            q1 <= 0;
-            q2 <= 0;
-            q3 <= 0;
-            q4 <= 0;
-        end else if (oehb_ready) begin
-            q0 <= converted;
-            q1 <= q0;
-            q2 <= q1;
-            q3 <= q2;
-            q4 <= q3;
+        if (oehb_ready) begin
+            ins_r            <= ins;
+            sign_1           <= ins_r[31];
+            significand_1    <= {1'b1, ins_r[22:0], 1'b0};
+            is_right_shift_1 <= is_right_shift;
+            shift_amount_1   <= shift_amount;
+            sign_2           <= sign_1;
+            magnitude_2      <= shifted[55:24];
         end
     end
 
-    assign outs = q4;
-
     // -----------------------------------------------------
-    // Delay buffer (LATENCY-1 = 4)
+    // Delay buffer (LATENCY-1 = 2)
     // -----------------------------------------------------
     delay_buffer #(
-        .SIZE(4)
+        .SIZE(2)
     ) delay_buffer_inst (
         .clk       (clk),
         .rst       (rst),
@@ -111,10 +85,9 @@ module fptosi #(
     );
 
     // -----------------------------------------------------
-    // Output OEHB 
+    // Output OEHB
     // -----------------------------------------------------
     wire [31:0] oehb_dataOut;
-    wire [31:0] oehb_dataIn = q4;
 
     oehb #(
         .DATA_TYPE(DATA_TYPE)
@@ -125,7 +98,7 @@ module fptosi #(
         .outs_ready (outs_ready),
         .outs_valid (outs_valid),
         .ins_ready  (oehb_ready),
-        .ins        (oehb_dataIn),
+        .ins        (32'd0),
         .outs       (oehb_dataOut)
     );
 

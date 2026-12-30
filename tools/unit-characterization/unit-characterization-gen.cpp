@@ -56,6 +56,7 @@
 #include "llvm/Support/JSON.h"
 #include "llvm/Support/raw_ostream.h"
 #include <functional>
+#include <optional>
 
 using namespace llvm;
 using namespace mlir;
@@ -108,6 +109,12 @@ struct BuiltUnit {
 using UnitBuilder = std::function<BuiltUnit(OpBuilder &builder, Location loc,
                                             ValueRange args, Type dataType)>;
 
+/// An integer or float element type of a given bitwidth.
+struct ElemTypeSpec {
+  bool isFloat;
+  unsigned bitwidth;
+};
+
 /// A unit that the tool can instantiate.
 struct UnitEntry {
   StringRef name;
@@ -116,9 +123,25 @@ struct UnitEntry {
   /// Whether the unit is a floating-point unit, whose data channels are floats
   /// and which has several implementations (see `--fpu-impl`).
   bool isFloat = false;
+  /// Whether the unit has several implementations (see `--fpu-impl`), which
+  /// the key of its timing model includes: all floating-point units, and the
+  /// conversions that implement FPUImplInterface.
+  bool hasFPUImpl = false;
+  /// The element types of the operand and the result of a conversion, which
+  /// its verifier fixes (e.g., i32 and f32 for `sitofp`); the unit is
+  /// generated only for the operand's bitwidth, which keys its timing model.
+  std::optional<std::pair<ElemTypeSpec, ElemTypeSpec>> conversionTypes;
 };
 
 } // namespace
+
+/// Returns the element type that `spec` describes.
+static Type getElemType(OpBuilder &builder, ElemTypeSpec spec) {
+  if (!spec.isFloat)
+    return builder.getIntegerType(spec.bitwidth);
+  return spec.bitwidth == 32 ? Type(builder.getF32Type())
+                             : Type(builder.getF64Type());
+}
 
 /// A unit with two data operands and one data result, created with the
 /// builder of `OpTy` that infers the result type.
@@ -138,6 +161,26 @@ template <typename OpTy>
 static UnitEntry floatBinaryUnit() {
   UnitEntry entry = binaryUnit<OpTy>();
   entry.isFloat = true;
+  entry.hasFPUImpl = true;
+  return entry;
+}
+
+/// A conversion from an `operand` element type to a `result` one (e.g., from
+/// i32 to f32 for `sitofp`), created with the builder of `OpTy`.
+template <typename OpTy>
+static UnitEntry conversionUnit(ElemTypeSpec operand, ElemTypeSpec result) {
+  UnitEntry entry{
+      OpTy::getOperationName(),
+      {PortRole::Data},
+      [=](OpBuilder &builder, Location loc, ValueRange args, Type dataType) {
+        auto op = OpTy::create(
+            builder, loc,
+            handshake::ChannelType::get(getElemType(builder, result)), args[0]);
+        return BuiltUnit{{op.getResult()}, {PortRole::Data}};
+      }};
+  entry.hasFPUImpl =
+      OpTy::template hasTrait<handshake::FPUImplInterface::Trait>();
+  entry.conversionTypes = {operand, result};
   return entry;
 }
 
@@ -163,6 +206,18 @@ static SmallVector<UnitEntry> getUnits() {
       floatBinaryUnit<handshake::SubFOp>(),
       floatBinaryUnit<handshake::MulFOp>(),
       floatBinaryUnit<handshake::DivFOp>(),
+      // The conversions, between the only types that their verifiers accept
+      // (uitofp also accepts narrower integers, which it zero-extends).
+      conversionUnit<handshake::SIToFPOp>({/*isFloat=*/false, 32},
+                                          {/*isFloat=*/true, 32}),
+      conversionUnit<handshake::UIToFPOp>({/*isFloat=*/false, 32},
+                                          {/*isFloat=*/true, 32}),
+      conversionUnit<handshake::FPToSIOp>({/*isFloat=*/true, 32},
+                                          {/*isFloat=*/false, 32}),
+      conversionUnit<handshake::ExtFOp>({/*isFloat=*/true, 32},
+                                        {/*isFloat=*/true, 64}),
+      conversionUnit<handshake::TruncFOp>({/*isFloat=*/true, 64},
+                                          {/*isFloat=*/true, 32}),
       {handshake::CmpFOp::getOperationName(),
        {data, data},
        [=](OpBuilder &builder, Location loc, ValueRange args, Type dataType) {
@@ -259,19 +314,22 @@ writeFile(StringRef name, llvm::function_ref<void(raw_ostream &)> contents) {
 }
 
 /// Returns the bitwidths that `unit` can be generated for: floating-point
-/// units are single or double precision.
+/// units are single or double precision, and a conversion has the bitwidth of
+/// its operand.
 static SmallVector<unsigned> getBitwidths(const UnitEntry &unit) {
+  if (unit.conversionTypes)
+    return {unit.conversionTypes->first.bitwidth};
   if (!unit.isFloat)
     return {1, 2, 4, 8, 16, 32, 64};
   return {32, 64};
 }
 
 /// Returns the key of the timing model of `unit` in the timing file, which
-/// includes the implementation of a floating-point unit (e.g.,
+/// includes the implementation of a unit that has several (e.g.,
 /// `handshake.addf.vivado`), as in TimingDatabase::getModel.
 static std::string getTimingModelKey(const UnitEntry &unit,
                                      handshake::FPUImpl impl) {
-  if (!unit.isFloat)
+  if (!unit.hasFPUImpl)
     return unit.name.str();
   return (unit.name + "." + handshake::stringifyEnum(impl)).str();
 }
@@ -342,8 +400,14 @@ int main(int argc, char **argv) {
                           : Type(builder.getIntegerType(bitwidth));
   Type dataType = handshake::ChannelType::get(dataElemType);
   Type condType = handshake::ChannelType::get(builder.getIntegerType(1));
+  // The type of the data operands, which differs from that of the data
+  // results for a conversion.
+  Type operandType = unit->conversionTypes
+                         ? handshake::ChannelType::get(getElemType(
+                               builder, unit->conversionTypes->first))
+                         : dataType;
   for (PortRole role : unit->inputRoles)
-    body->addArgument(role == PortRole::Data ? dataType : condType, loc);
+    body->addArgument(role == PortRole::Data ? operandType : condType, loc);
   BuiltUnit built = unit->build(builder, loc, body->getArguments(), dataType);
 
   Value start = body->addArgument(handshake::ControlType::get(&ctx), loc);

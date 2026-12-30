@@ -341,9 +341,21 @@
     "name": "handshake.truncf",
     "parameters": [
       { "name": "INPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
-      { "name": "OUTPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 }
+      { "name": "OUTPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "FPU_IMPL", "type": "string", "eq": "flopoco", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/truncf.v",
+    "hdl": "verilog"
+  },
+  {
+    "name": "handshake.truncf",
+    "parameters": [
+      { "name": "INPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "OUTPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
+    ],
+    "generic": "$DYNAMATIC/data/verilog/arith/vivado/truncf.v",
+    "dependencies": ["oehb"],
     "hdl": "verilog"
   },
   {
@@ -358,19 +370,41 @@
   {
     "name": "handshake.sitofp",
     "parameters": [
-      { "name": "DATA_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 }
+      { "name": "DATA_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "FPU_IMPL", "type": "string", "eq": "flopoco", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/sitofp.v",
     "dependencies": ["delay_buffer", "oehb"],
     "hdl": "verilog"
   },
   {
+    "name": "handshake.sitofp",
+    "parameters": [
+      { "name": "DATA_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
+    ],
+    "generic": "$DYNAMATIC/data/verilog/arith/vivado/sitofp.v",
+    "dependencies": ["oehb"],
+    "hdl": "verilog"
+  },
+  {
     "name": "handshake.uitofp",
     "parameters": [
-      { "name": "DATA_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 }
+      { "name": "DATA_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "FPU_IMPL", "type": "string", "eq": "flopoco", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/uitofp.v",
     "dependencies": ["delay_buffer", "oehb"],
+    "hdl": "verilog"
+  },
+  {
+    "name": "handshake.uitofp",
+    "parameters": [
+      { "name": "DATA_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
+    ],
+    "generic": "$DYNAMATIC/data/verilog/arith/vivado/uitofp.v",
+    "dependencies": ["oehb"],
     "hdl": "verilog"
   },
   {
@@ -410,9 +444,21 @@
     "name": "handshake.extf",
     "parameters": [
       { "name": "INPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
-      { "name": "OUTPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 }
+      { "name": "OUTPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "FPU_IMPL", "type": "string", "eq": "flopoco", "generic": false}
     ],
     "generic": "$DYNAMATIC/data/verilog/arith/extf.v",
+    "hdl": "verilog"
+  },
+  {
+    "name": "handshake.extf",
+    "parameters": [
+      { "name": "INPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "OUTPUT_TYPE", "type": "dataflow", "data-lb": 1, "extra-eq": 0 },
+      { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
+    ],
+    "generic": "$DYNAMATIC/data/verilog/arith/vivado/extf.v",
+    "dependencies": ["oehb"],
     "hdl": "verilog"
   },
   {

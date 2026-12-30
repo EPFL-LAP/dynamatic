@@ -691,7 +691,9 @@ def Handshake_TruncIOp : Handshake_Arith_IToICastOp<"trunci", [
 def Handshake_TruncFOp : Handshake_Arith_FToFCastOp<"truncf", [
   SimpleNamedIO,
   IsFloatSizedChannel<64, "in">,
-  IsFloatSizedChannel<32, "out">
+  IsFloatSizedChannel<32, "out">,
+  FPUImplInterface,
+  LatencyInterface
 ]>{
   let summary = "Floating-point truncation.";
   // TODO: add canonicalizer
@@ -720,6 +722,7 @@ def Handshake_XOrIOp : Handshake_Arith_IntBinaryOp<"xori", [
 def Handshake_UIToFPOp : Handshake_Arith_IToFCastOp<"uitofp", [
   SimpleNamedIO,
   IsFloatSizedChannel<32, "out">,
+  FPUImplInterface,
   LatencyInterface
 ]> {
   // NOTE:
@@ -740,6 +743,7 @@ def Handshake_SIToFPOp : Handshake_Arith_IToFCastOp<"sitofp", [
   SimpleNamedIO,
   IsIntSizedChannel<32, "in">,
   IsFloatSizedChannel<32, "out">,
+  FPUImplInterface,
   LatencyInterface
 ]> {
   let summary = "Converts a signed integer to float.";
@@ -757,7 +761,9 @@ def Handshake_FPToSIOp : Handshake_Arith_FToICastOp<"fptosi", [
 def Handshake_ExtFOp : Handshake_Arith_FToFCastOp<"extf", [
   SimpleNamedIO,
   IsFloatSizedChannel<32, "in">,
-  IsFloatSizedChannel<64, "out">
+  IsFloatSizedChannel<64, "out">,
+  FPUImplInterface,
+  LatencyInterface
 ]>{
   let summary = "Floating point extension.";
   // TODO: add canonicalizer
