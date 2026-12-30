@@ -261,7 +261,36 @@
   },
   {
     "name": "handshake.extf",
-    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t extf -p extra_signals=$EXTRA_SIGNALS"
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "flopoco"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t extf -p latency=$LATENCY fpu_impl='\"$FPU_IMPL\"' extra_signals=$EXTRA_SIGNALS"
+  },
+  {
+    "name": "handshake.extf",
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "vivado"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t extf -p latency=$LATENCY fpu_impl='\"$FPU_IMPL\"' extra_signals=$EXTRA_SIGNALS",
+    "dependencies": [
+      "vivado_ip_wrappers"
+    ]
   },
   {
     "name": "handshake.mulf",
@@ -389,7 +418,36 @@
   },
   {
     "name": "handshake.truncf",
-    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t truncf -p extra_signals=$EXTRA_SIGNALS"
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "flopoco"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t truncf -p latency=$LATENCY fpu_impl='\"$FPU_IMPL\"' extra_signals=$EXTRA_SIGNALS"
+  },
+  {
+    "name": "handshake.truncf",
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "vivado"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t truncf -p latency=$LATENCY fpu_impl='\"$FPU_IMPL\"' extra_signals=$EXTRA_SIGNALS",
+    "dependencies": [
+      "vivado_ip_wrappers"
+    ]
   },
   {
     "name": "handshake.buffer",
@@ -649,9 +707,32 @@
       {
         "name": "LATENCY",
         "type": "unsigned"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "flopoco"
       }
     ],
-    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t sitofp -p latency=$LATENCY bitwidth=$BITWIDTH extra_signals=$EXTRA_SIGNALS"
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t sitofp -p bitwidth=$BITWIDTH latency=$LATENCY fpu_impl='\"$FPU_IMPL\"' extra_signals=$EXTRA_SIGNALS"
+  },
+  {
+    "name": "handshake.sitofp",
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "vivado"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t sitofp -p bitwidth=$BITWIDTH latency=$LATENCY fpu_impl='\"$FPU_IMPL\"' extra_signals=$EXTRA_SIGNALS",
+    "dependencies": [
+      "vivado_ip_wrappers"
+    ]
   },
   {
     "name": "handshake.uitofp",
@@ -659,9 +740,32 @@
       {
         "name": "LATENCY",
         "type": "unsigned"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "flopoco"
       }
     ],
-    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t uitofp -p latency=$LATENCY bitwidth=$BITWIDTH extra_signals=$EXTRA_SIGNALS"
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t uitofp -p bitwidth=$BITWIDTH latency=$LATENCY fpu_impl='\"$FPU_IMPL\"' extra_signals=$EXTRA_SIGNALS"
+  },
+  {
+    "name": "handshake.uitofp",
+    "parameters": [
+      {
+        "name": "LATENCY",
+        "type": "unsigned"
+      },
+      {
+        "name": "FPU_IMPL",
+        "type": "string",
+        "eq": "vivado"
+      }
+    ],
+    "generator": "python $DYNAMATIC/tools/unit-generators/vhdl/vhdl-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.vhd -t uitofp -p bitwidth=$BITWIDTH latency=$LATENCY fpu_impl='\"$FPU_IMPL\"' extra_signals=$EXTRA_SIGNALS",
+    "dependencies": [
+      "vivado_ip_wrappers"
+    ]
   },
   {
     "name": "handshake.fptosi",

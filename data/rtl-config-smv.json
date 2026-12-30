@@ -207,7 +207,8 @@
   },
   {
     "name": "handshake.extf",
-    "generator": "python $DYNAMATIC/experimental/tools/unit-generators/smv/smv-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.smv -t extf --abstract-data -p latency=0",
+    "parameters": [{ "name": "LATENCY", "type": "unsigned" }],
+    "generator": "python $DYNAMATIC/experimental/tools/unit-generators/smv/smv-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.smv -t extf --abstract-data -p latency=$LATENCY",
     "hdl": "smv"
   },
   {
@@ -316,7 +317,8 @@
   },
   {
     "name": "handshake.truncf",
-    "generator": "python $DYNAMATIC/experimental/tools/unit-generators/smv/smv-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.smv -t truncf --abstract-data -p latency=0",
+    "parameters": [{ "name": "LATENCY", "type": "unsigned" }],
+    "generator": "python $DYNAMATIC/experimental/tools/unit-generators/smv/smv-unit-generator.py -n $MODULE_NAME -o $OUTPUT_DIR/$MODULE_NAME.smv -t truncf --abstract-data -p latency=$LATENCY",
     "hdl": "smv"
   },
   {

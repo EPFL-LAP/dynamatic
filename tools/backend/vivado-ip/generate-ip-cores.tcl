@@ -43,10 +43,14 @@ set ipScripts [list \
   $scriptDir/ip-cores/cmpf_vitis_hls_single_precision_lat_0.tcl \
   $scriptDir/ip-cores/divf_vitis_hls_double_precision_lat_57.tcl \
   $scriptDir/ip-cores/divf_vitis_hls_single_precision_lat_28.tcl \
+  $scriptDir/ip-cores/extf_vitis_hls_single_to_double_precision_lat_0.tcl \
   $scriptDir/ip-cores/mulf_vitis_hls_double_precision_lat_13.tcl \
   $scriptDir/ip-cores/mulf_vitis_hls_single_precision_lat_4.tcl \
+  $scriptDir/ip-cores/sitofp_vitis_hls_single_precision_lat_5.tcl \
   $scriptDir/ip-cores/subf_vitis_hls_double_precision_lat_11.tcl \
   $scriptDir/ip-cores/subf_vitis_hls_single_precision_lat_8.tcl \
+  $scriptDir/ip-cores/truncf_vitis_hls_double_to_single_precision_lat_0.tcl \
+  $scriptDir/ip-cores/uitofp_vitis_hls_single_precision_lat_5.tcl \
 ]
 # Installation directory of Vivado, which Vivado defines.
 set vivadoPath $::env(XILINX_VIVADO)

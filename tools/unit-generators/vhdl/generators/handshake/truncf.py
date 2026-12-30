@@ -1,7 +1,20 @@
 from generators.support.unary import generate_unary
+from generators.support.arith_ip import generate_vivado_ip_conversion_wrapper
+from generators.support.utils import VIVADO_IMPL
 
 
 def generate_truncf(name, params):
+    # The Vivado implementation wraps a Vivado floating-point IP core; the
+    # other implementations use the conversion below.
+    if params.get("fpu_impl") == VIVADO_IMPL:
+        return generate_vivado_ip_conversion_wrapper(
+            name=name,
+            handshake_op="truncf",
+            input_bitwidth=64,
+            output_bitwidth=32,
+            latency=params["latency"],
+            extra_signals=params.get("extra_signals", None)
+        )
 
     signals = f"""
   signal masked_ins : std_logic_vector(64 - 1 downto 0);

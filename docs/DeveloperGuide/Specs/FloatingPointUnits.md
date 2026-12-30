@@ -28,6 +28,8 @@ exit
 
 Dynamatic uses flopoco by default. Vivado's units are single or double precision; their IP cores (one script each in `tools/backend/vivado-ip/ip-cores`) have the latencies that Vitis HLS 2024.2 chooses for a 4 ns clock on xc7k160t.
 
+The option also selects the implementation of the conversions `sitofp`, `uitofp`, `extf`, and `truncf`: with `vivado`, they use the IP cores that Vitis HLS 2025.2 chooses for a 4 ns clock, behind an input register for `sitofp` and `uitofp` (latency 6); those of `extf` and `truncf` are combinational. `fptosi` has a single implementation, in both cases: the IP core rounds to the nearest integer, while C rounds toward zero, so it implements the routine of Vitis HLS instead, in 3 stages (latency 3).
+
 ### Important: Using Vivado's Floating Point Units
 
 Vivado's floating point units are **proprietary**: Dynamatic does not ship them. They must be generated once with your own Vivado installation, and Dynamatic must be given the installation path of Vivado.
@@ -42,7 +44,7 @@ tools/backend/vivado-ip/generate-ip-cores.sh /path/to/vivado/Vivado/2024.2
 
 This step is **required**: without it, circuits with Vivado floating point units cannot be simulated. The script generates the IP cores with Vivado and compiles their simulation libraries with ModelSim. It writes the simulation libraries of the IP cores and of the Xilinx primitives to `build/vivado-ip/modelsim-lib`, which the simulation loads.
 
-Run the script again after changing the version of Vivado or of ModelSim. The script was tested with Vivado 2024.2 and 2025.2, and ModelSim 10.7b.
+Run the script again after changing the version of Vivado or of ModelSim, or after Dynamatic adds IP cores (e.g., those of the conversions). The script was tested with Vivado 2024.2 and 2025.2, and ModelSim 10.7b.
 
 The simulation libraries are encrypted, so only the simulators that Vivado supports can simulate them (e.g., ModelSim/Questa). Verilator and GHDL cannot.
 

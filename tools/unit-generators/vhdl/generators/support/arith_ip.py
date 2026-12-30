@@ -1,4 +1,5 @@
 from generators.support.arith_binary import generate_arith_binary
+from generators.support.unary import generate_unary
 
 
 def generate_flopoco_ip_wrapper(name,
@@ -126,4 +127,69 @@ def generate_vivado_ip_wrapper(name,
         body=body,
         latency=latency,
         extra_signals=extra_signals
+    )
+
+
+def generate_vivado_ip_conversion_wrapper(name,
+                                          handshake_op,
+                                          input_bitwidth,
+                                          output_bitwidth,
+                                          latency,
+                                          extra_signals):
+    """
+    Generates a conversion unit (one input, one output) that instantiates the
+    wrapper `{handshake_op}_vitis_hls_wrapper` of vivado_ip_wrappers, around a
+    Vivado floating-point IP core with a 32-bit or 64-bit input.
+
+    Args:
+        name: Unique name based on MLIR op name (e.g. sitofp0).
+        handshake_op: The handshake op (e.g. sitofp), which names the wrapper.
+        input_bitwidth: Bitwidth of the input channel; an input narrower than
+            the IP core's (`uitofp` takes integers of any width up to 32 bits)
+            is zero-extended.
+        output_bitwidth: Bitwidth of the output channel.
+        latency: Latency of the unit, which the wrapper's input register and
+            the IP core make up; 0 for a combinational IP core (extf, truncf),
+            whose wrapper has no register, and so no clock.
+        extra_signals: Extra signals on input/output channels, from IR.
+
+    Returns:
+        VHDL code as a string.
+    """
+
+    # Width of the IP core's input: 64 bits for a double-precision input
+    # (truncf), 32 bits otherwise.
+    ip_input_bitwidth = 64 if input_bitwidth == 64 else 32
+    if input_bitwidth > ip_input_bitwidth:
+        raise ValueError(f"the vivado {handshake_op} supports inputs of at most 32 bits, got {input_bitwidth}")
+
+    signals = f"""
+  signal ip_ins : std_logic_vector({ip_input_bitwidth} - 1 downto 0);
+    """
+
+    # The pipelined wrappers stall with the valid propagation buffer.
+    clock_ports = "" if latency == 0 else """clk   => clk,
+      reset => rst,
+      ce    => valid_buffer_ready,
+      """
+
+    body = f"""
+  ip_ins <= std_logic_vector(resize(unsigned(ins), {ip_input_bitwidth}));
+
+  {handshake_op}_vitis_hls_wrapper_U1 : entity work.{handshake_op}_vitis_hls_wrapper
+    port map(
+      {clock_ports}din0  => ip_ins,
+      dout  => outs
+    );
+    """
+
+    return generate_unary(
+        name=name,
+        handshake_op=handshake_op,
+        input_bitwidth=input_bitwidth,
+        output_bitwidth=output_bitwidth,
+        signals=signals,
+        body=body,
+        extra_signals=extra_signals,
+        latency=latency
     )
