@@ -68,7 +68,7 @@
       { "name": "FPU_IMPL", "type": "string", "eq": "vivado", "generic": false}
     ],
     "generator": "\"$DYNAMATIC/bin/generators/rtl-cmpf-generator\" \"$DYNAMATIC/data/verilog/arith/vivado/cmpf.v\" \"$OUTPUT_DIR/$MODULE_NAME.v\" $MODULE_NAME $PREDICATE",
-    "dependencies": ["join_type", "oehb_dataless"],
+    "dependencies": ["join_type"],
     "hdl": "verilog"
   },
   {

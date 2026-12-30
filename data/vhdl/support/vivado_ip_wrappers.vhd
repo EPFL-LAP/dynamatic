@@ -106,9 +106,6 @@ use ieee.std_logic_1164.all;
 
 entity cmpf_vitis_hls_wrapper is
     port (
-        clk    : in  std_logic;
-        reset  : in  std_logic;
-        ce     : in  std_logic;
         din0   : in  std_logic_vector(32 - 1 downto 0);
         din1   : in  std_logic_vector(32 - 1 downto 0);
         opcode : in  std_logic_vector(4 downto 0);
@@ -117,6 +114,8 @@ entity cmpf_vitis_hls_wrapper is
 end entity;
 
 architecture arch of cmpf_vitis_hls_wrapper is
+    -- The IP core is combinational, so the wrapper has no register: unlike the
+    -- wrapper that Vitis HLS generates, which registers the inputs.
     -- The Vivado IP core. It is a component, which names no library: in
     -- synthesis, the IP core that Vivado creates is bound to it; in simulation,
     -- the simulator searches the libraries that
@@ -159,12 +158,6 @@ architecture arch of cmpf_vitis_hls_wrapper is
     signal op_tdata    : std_logic_vector(7 downto 0);
     signal r_tvalid    : std_logic;
     signal r_tdata     : std_logic_vector(7 downto 0);
-    signal din0_buf1   : std_logic_vector(32 - 1 downto 0);
-    signal din1_buf1   : std_logic_vector(32 - 1 downto 0);
-    signal opcode_buf1 : std_logic_vector(4 downto 0);
-    signal ce_r      : std_logic;
-    signal dout_i    : std_logic_vector(1 - 1 downto 0);
-    signal dout_r    : std_logic_vector(1 - 1 downto 0);
 begin
     --------------------- Instantiation -----------------
     cmpf_vitis_hls_single_precision_lat_0_u : component cmpf_vitis_hls_single_precision_lat_0
@@ -181,15 +174,15 @@ begin
 
     --------------------- Assignment --------------------
     a_tvalid  <= '1';
-    a_tdata   <= din0_buf1;
+    a_tdata   <= din0;
     b_tvalid  <= '1';
-    b_tdata   <= din1_buf1;
+    b_tdata   <= din1;
     op_tvalid <= '1';
-    dout_i    <= r_tdata(0 downto 0);
+    dout      <= r_tdata(0 downto 0);
 
     --------------------- Opcode ------------------------
-    process (opcode_buf1) begin
-        case (opcode_buf1) is
+    process (opcode) begin
+        case (opcode) is
             when AP_OEQ => op_tdata <= OP_EQ;
             when AP_OGT => op_tdata <= OP_GT;
             when AP_OGE => op_tdata <= OP_GE;
@@ -201,32 +194,6 @@ begin
         end case;
     end process;
 
-    --------------------- Input buffer ------------------
-    process (clk) begin
-        if clk'event and clk = '1' then
-            if ce = '1' then
-                din0_buf1   <= din0;
-                din1_buf1   <= din1;
-                opcode_buf1 <= opcode;
-            end if;
-        end if;
-    end process;
-
-    process (clk) begin
-        if clk'event and clk = '1' then
-            ce_r <= ce;
-        end if;
-    end process;
-
-    process (clk) begin
-        if clk'event and clk = '1' then
-            if ce_r = '1' then
-                dout_r <= dout_i;
-            end if;
-        end if;
-    end process;
-
-    dout <= dout_i when ce_r = '1' else dout_r;
 end architecture;
 
 -- ==============================================================
@@ -637,9 +604,6 @@ use ieee.std_logic_1164.all;
 
 entity cmpf_double_vitis_hls_wrapper is
     port (
-        clk    : in  std_logic;
-        reset  : in  std_logic;
-        ce     : in  std_logic;
         din0   : in  std_logic_vector(64 - 1 downto 0);
         din1   : in  std_logic_vector(64 - 1 downto 0);
         opcode : in  std_logic_vector(4 downto 0);
@@ -690,12 +654,6 @@ architecture arch of cmpf_double_vitis_hls_wrapper is
     signal op_tdata    : std_logic_vector(7 downto 0);
     signal r_tvalid    : std_logic;
     signal r_tdata     : std_logic_vector(7 downto 0);
-    signal din0_buf1   : std_logic_vector(64 - 1 downto 0);
-    signal din1_buf1   : std_logic_vector(64 - 1 downto 0);
-    signal opcode_buf1 : std_logic_vector(4 downto 0);
-    signal ce_r      : std_logic;
-    signal dout_i    : std_logic_vector(1 - 1 downto 0);
-    signal dout_r    : std_logic_vector(1 - 1 downto 0);
 begin
     --------------------- Instantiation -----------------
     cmpf_vitis_hls_double_precision_lat_0_u : component cmpf_vitis_hls_double_precision_lat_0
@@ -712,15 +670,15 @@ begin
 
     --------------------- Assignment --------------------
     a_tvalid  <= '1';
-    a_tdata   <= din0_buf1;
+    a_tdata   <= din0;
     b_tvalid  <= '1';
-    b_tdata   <= din1_buf1;
+    b_tdata   <= din1;
     op_tvalid <= '1';
-    dout_i    <= r_tdata(0 downto 0);
+    dout      <= r_tdata(0 downto 0);
 
     --------------------- Opcode ------------------------
-    process (opcode_buf1) begin
-        case (opcode_buf1) is
+    process (opcode) begin
+        case (opcode) is
             when AP_OEQ => op_tdata <= OP_EQ;
             when AP_OGT => op_tdata <= OP_GT;
             when AP_OGE => op_tdata <= OP_GE;
@@ -732,32 +690,6 @@ begin
         end case;
     end process;
 
-    --------------------- Input buffer ------------------
-    process (clk) begin
-        if clk'event and clk = '1' then
-            if ce = '1' then
-                din0_buf1   <= din0;
-                din1_buf1   <= din1;
-                opcode_buf1 <= opcode;
-            end if;
-        end if;
-    end process;
-
-    process (clk) begin
-        if clk'event and clk = '1' then
-            ce_r <= ce;
-        end if;
-    end process;
-
-    process (clk) begin
-        if clk'event and clk = '1' then
-            if ce_r = '1' then
-                dout_r <= dout_i;
-            end if;
-        end if;
-    end process;
-
-    dout <= dout_i when ce_r = '1' else dout_r;
 end architecture;
 
 -- ==============================================================

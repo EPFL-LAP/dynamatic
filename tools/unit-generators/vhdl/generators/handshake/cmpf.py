@@ -22,6 +22,9 @@ def generate_cmpf(name, params):
     elif impl == VIVADO_IMPL:
         if is_double is None:
             raise ValueError(f"is_double was missing for generating a vivado cmpf")
+        # The Vivado comparators are combinational (see vivado_ip_wrappers.vhd).
+        if latency != 0:
+            raise ValueError(f"the vivado cmpf is combinational, but its latency is {latency}")
         bitwidth = 64 if is_double else 32
         signals = _get_vivado_signals()
         body = _get_vivado_body(predicate, is_double)
@@ -138,11 +141,8 @@ def _get_vivado_body(predicate, is_double):
       alu_opcode <= "{opcode}";
       array_RAM_fcmp_32ns_32ns_1_2_1_u1 : entity work.{wrapper}
         port map(
-          clk     => clk,
-          reset   => rst,
           din0    => lhs,
           din1    => rhs,
-          ce      => valid_buffer_ready,
           opcode  => alu_opcode,
           dout    => ip_result
         );
