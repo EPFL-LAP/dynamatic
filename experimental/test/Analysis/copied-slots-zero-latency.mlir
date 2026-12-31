@@ -12,3 +12,11 @@ handshake.func @zeroLatency(%a: !handshake.channel<f32>, %b: !handshake.channel<
   %2:2 = fork [2] %1 {handshake.name = "fork0"} : <i1>
   end {handshake.name = "end0"} %2#0, %2#1, %start : <i1>, <i1>, <>
 }
+
+// The slot of a counter buffer is its `occupied` state.
+handshake.func @counterBuffer(%a: !handshake.channel<i32>, %start: !handshake.control<>) -> (!handshake.channel<i32>, !handshake.channel<i32>, !handshake.control<>) attributes {argNames = ["a", "start"], resNames = ["out0", "out1", "end"]} {
+  // CHECK: CopiedSlotsOfActiveForksAreFull: ((fork1.outs_0_sent | fork1.outs_1_sent) -> buffer1.occupied)
+  %0 = buffer %a, bufferType = COUNTER_BUFFER, numSlots = 1, dvLatency = 3 {handshake.name = "buffer1"} : <i32>
+  %1:2 = fork [2] %0 {handshake.name = "fork1"} : <i32>
+  end {handshake.name = "end1"} %1#0, %1#1, %start : <i32>, <i32>, <>
+}
