@@ -402,9 +402,6 @@ OwningOpRef<ModuleOp> banba::createTopModule(ArchConfigAttr archConfig,
 
   lsqOp.driveGroupInitValid(groupInitValid);
 
-  lsqOp.driveLdPortDataReady(
-      joinToInt(inputIndicesToValues(ldPortDataReadyInputs)));
-
   lsqOp.driveRdReqReady(bramHandshake.getRdReqReady());
   lsqOp.driveRdRespValid(bramHandshake.getRdRespValid());
   lsqOp.driveRdRespId(bramHandshake.getRdRespId());
@@ -463,11 +460,39 @@ OwningOpRef<ModuleOp> banba::createTopModule(ArchConfigAttr archConfig,
   lsqOp.driveLdPortAddr(joinToArray(ldPortAddrs, "ld_port_addr"));
   lsqOp.driveLdPortAddrValid(joinToInt(ldPortAddrValids));
 
+  SmallVector<Value> ldPortDataReadys;
+
   for (unsigned i = 0; i < numLdPorts; ++i) {
-    outputs[ldPortDataOutputs[i]] = splitToOutput(lsqOp.getLdPortData(), i);
-    outputs[ldPortDataValidOutputs[i]] =
-        splitToOutput(lsqOp.getLdPortDataValid(), i);
+    Value ldPortData = splitToOutput(lsqOp.getLdPortData(), i);
+    Value ldPortDataValid = splitToOutput(lsqOp.getLdPortDataValid(), i);
+    Value ldPortDataReady = topBody->getArgument(ldPortDataReadyInputs[i]);
+
+    int32_t depth = archConfig.getLdPortDataFifoDepths()[i];
+
+    if (depth == 0) {
+      outputs[ldPortDataOutputs[i]] = ldPortData;
+      outputs[ldPortDataValidOutputs[i]] = ldPortDataValid;
+      ldPortDataReadys.push_back(ldPortDataReady);
+    } else {
+      FifoBreakROp fifoBreakR =
+          FifoBreakROp::create(builder, loc,
+                               clk,             // clk
+                               rst,             // rst
+                               ldPortData,      // ins
+                               ldPortDataValid, // ins_valid
+                               ldPortDataReady, // outs_ready
+                               depth);          // depth
+
+      fifoBreakR.constructRegion();
+      setSvFileSuffix(fifoBreakR, "port_fifos");
+
+      outputs[ldPortDataOutputs[i]] = fifoBreakR.getOuts();
+      outputs[ldPortDataValidOutputs[i]] = fifoBreakR.getOutsValid();
+      ldPortDataReadys.push_back(fifoBreakR.getInsReady());
+    }
   }
+
+  lsqOp.driveLdPortDataReady(joinToInt(ldPortDataReadys));
 
   SmallVector<Value> stPortAddrs;
   SmallVector<Value> stPortAddrValids;

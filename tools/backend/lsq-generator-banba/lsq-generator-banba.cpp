@@ -69,9 +69,6 @@ int main(int argc, char **argv) {
   // 'lowerToHw' converts each Banba operation in 'module' into a hw.module.
   banba::lowerToHw(*module, kernelConfig.getLsqName());
 
-  // Print the module
-  module->print(llvm::outs());
-
   // We run CIRCT's 'LowerSeqToSV' pass before the export,
   // so that the clock type becomes a 1-bit integer.
   // - MLIR only runs a pass through a pass manager.
