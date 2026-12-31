@@ -28,7 +28,9 @@ module {read_address_mux_name} #(
   reg     [ADDR_TYPE - 1 : 0] addr_out_var;
 
   always @(*) begin
-    addr_out_var = {{ADDR_TYPE{{1'b0}}}};
+    // Defaulting to the first port is safe: when no port is selected, the
+    // memory is not enabled and ignores the address.
+    addr_out_var = addr_in[0+:ADDR_TYPE];
 
     for (i = 0; i < ARBITER_SIZE; i = i + 1) begin
       if (sel[i]) begin
@@ -218,8 +220,9 @@ module {write_address_mux_name} #(
   reg     [ADDR_TYPE - 1 : 0] addr_out_var;
 
   always @(*) begin
-    //! May need to chaneg the following line to remove the assignment to 0
-    addr_out_var = {{ADDR_TYPE{{1'b0}}}};
+    // Defaulting to the first port is safe: when no port is selected, the
+    // memory is not enabled and ignores the address.
+    addr_out_var = addr_in[0+:ADDR_TYPE];
 
     for (i = 0; i < ARBITER_SIZE; i = i + 1) begin
       if (sel[i]) begin
@@ -267,7 +270,9 @@ module {write_data_signals_name} #(
   reg     [ARBITER_SIZE - 1: 0] valid_out_var = 0;
 
   always @(*) begin
-    data_out_var = {{DATA_TYPE{{1'b0}}}};
+    // Defaulting to the first port is safe: when no port is selected, the
+    // memory is not enabled and ignores the data.
+    data_out_var = in_data[0+:DATA_TYPE];
     for (i = 0; i < ARBITER_SIZE; i = i + 1) begin
       if (sel[i]) begin
         data_out_var = in_data[i*DATA_TYPE+:DATA_TYPE];
