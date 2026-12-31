@@ -90,7 +90,9 @@ module read_data_signals #(
 
   always @(*) begin
     for (i = 0; i <= ARBITER_SIZE - 1; i = i + 1) begin
-      if (sel_prev[i]) out_data[i*DATA_TYPE+:DATA_TYPE] = read_data;
+      // A single port needs no copy of the read data: the next read only starts
+      // when the consumer is ready, and the memory keeps its output until then.
+      if (sel_prev[i] || ARBITER_SIZE == 1) out_data[i*DATA_TYPE+:DATA_TYPE] = read_data;
       else out_data[i*DATA_TYPE+:DATA_TYPE] = out_reg[i*DATA_TYPE+:DATA_TYPE];
     end
   end

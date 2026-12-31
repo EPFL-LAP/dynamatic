@@ -439,7 +439,9 @@ begin
   process (read_data, sel_prev, out_reg) is
   begin
     for I in 0 to {arbiter_size} - 1 loop
-      if (sel_prev(I) = '1') then
+      -- A single port needs no copy of the read data: the next read only starts
+      -- when the consumer is ready, and the memory keeps its output until then.
+      if (sel_prev(I) = '1' or {arbiter_size} = 1) then
         out_data(I) <= read_data;
       else
         out_data(I) <= out_reg(I);
