@@ -176,10 +176,15 @@ std::vector<BufferSlotFullNamer> BufferOp::getInternalSlotStateNamers() {
       }
     }
     break;
+  case BufferType::COUNTER_BUFFER:
+    // The slot is full from the cycle the token enters, although the output
+    // only becomes valid after `dvLatency` cycles.
+    assert(ret.size() == 1);
+    ret[0] = BufferSlotFullNamer(nameAttr.str(), "occupied", "data", width);
+    break;
   case BufferType::FIFO_BREAK_DV:
   case BufferType::ONE_SLOT_BREAK_DVR:
   case BufferType::SHIFT_REG_BREAK_DV:
-  case BufferType::COUNTER_BUFFER:
     llvm::report_fatal_error(
         llvm::formatv("no name for buffer slot of type {0}", t));
   }
