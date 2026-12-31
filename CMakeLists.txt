@@ -243,6 +243,11 @@ set(VENV_DIR "${CMAKE_BINARY_DIR}/python3-venv")
 message(STATUS "Creating Python virtual environment (Python ${Python3_VERSION})")
 execute_process(COMMAND ${Python3_EXECUTABLE} -m venv ${VENV_DIR})
 
+message(STATUS "Installing PyDynamatic into the Python virtual environment")
+execute_process(
+  COMMAND ${VENV_DIR}/bin/python -m pip install
+          --editable ${DYNAMATIC_SOURCE_DIR}/pyDynamatic)
+
 #-------------------------------------------------------------------------------
 # XLS Integration (experimental)
 #-------------------------------------------------------------------------------
