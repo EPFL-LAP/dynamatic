@@ -321,7 +321,9 @@ begin
   process (sel, addr_in)
     variable addr_out_var : std_logic_vector({addr_bitwidth} - 1 downto 0);
   begin
-    addr_out_var := (others => '0');
+    -- Defaulting to the first port is safe: when no port is selected, the
+    -- memory is not enabled and ignores the address.
+    addr_out_var := addr_in(0);
     for I in 0 to {arbiter_size} - 1 loop
       if (sel(I) = '1') then
         addr_out_var := addr_in(I);
@@ -512,7 +514,9 @@ begin
   process (sel, addr_in)
     variable addr_out_var : std_logic_vector({addr_bitwidth} - 1 downto 0);
   begin
-    addr_out_var := (others => '0');
+    -- Defaulting to the first port is safe: when no port is selected, the
+    -- memory is not enabled and ignores the address.
+    addr_out_var := addr_in(0);
     for I in 0 to {arbiter_size} - 1 loop
       if (sel(I) = '1') then
         addr_out_var := addr_in(I);
@@ -589,7 +593,9 @@ begin
   process (sel, in_data)
     variable data_out_var : std_logic_vector({data_bitwidth} - 1 downto 0);
   begin
-    data_out_var := (others => '0');
+    -- Defaulting to the first port is safe: when no port is selected, the
+    -- memory is not enabled and ignores the data.
+    data_out_var := in_data(0);
 
     for I in 0 to {arbiter_size} - 1 loop
       if (sel(I) = '1') then
