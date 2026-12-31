@@ -21,6 +21,7 @@
 #include <iostream>
 #include <optional>
 #include <regex>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -309,6 +310,7 @@ class FtdFixture : public BaseFixture {};
 
 class RigidificationFixture : public BaseFixture {};
 class LSQSizingFixture : public BaseFixture {};
+class BanbaFixture : public BaseFixture {};
 class VerifyInvariantsFixture : public BaseFixture {};
 
 TEST_P(BasicFixture, basic) {
@@ -504,6 +506,40 @@ TEST_P(LSQSizingFixture, basic) {
 
   RecordProperty("cycles", std::to_string(config.simTime));
   logPerformance(config.simTime);
+}
+
+TEST_P(BanbaFixture, basic) {
+  fs::path dynamaticRoot = DYNAMATIC_ROOT;
+  fs::path python = DYNAMATIC_PYTHON;
+
+  fs::path script =
+      dynamaticRoot / "tools" / "integration" / "pydynamatic" / "banba_lsqs.py";
+
+  fs::path outputDir =
+      dynamaticRoot / "integration-test" / GetParam() / "out_banba";
+
+  fs::create_directories(outputDir);
+
+  fs::path stdoutFile = outputDir / "dynamatic_out.txt";
+  fs::path stderrFile = outputDir / "dynamatic_err.txt";
+
+  std::ostringstream cmd;
+
+  // clang-format off
+  cmd << python << " " << script
+      << " --dynamatic-dir " << dynamaticRoot
+      << " --kernel-name " << GetParam()
+      << " --output-dir " << outputDir
+      << " 1> " << stdoutFile
+      << " 2> " << stderrFile;
+  // clang-format on
+
+  EXPECT_EQ(system(cmd.str().c_str()), 0);
+
+  int cycles = getSimulationTime(outputDir / "sim" / "report.txt");
+
+  RecordProperty("cycles", std::to_string(cycles));
+  logPerformance(cycles);
 }
 
 TEST_P(SpecFixture, spec) {
@@ -922,6 +958,12 @@ INSTANTIATE_TEST_SUITE_P(LSQSizingBenchmarks, LSQSizingFixture,
                          testing::Values("atax", "bicg", "histogram",
                                          "triangular"),
                          [](const auto &info) { return info.param; });
+
+INSTANTIATE_TEST_SUITE_P(BanbaBenchmarks, BanbaFixture,
+    testing::Values(
+      "histogram"
+    ),
+    [](const auto &info) { return info.param; });
 
 INSTANTIATE_TEST_SUITE_P(SpecBenchmarks, SpecFixture,
     testing::Values(

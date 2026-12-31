@@ -19,6 +19,7 @@ gtest_discover_tests(
 )
 
 add_definitions(-DDYNAMATIC_ROOT="${CMAKE_SOURCE_DIR}")
+add_definitions(-DDYNAMATIC_PYTHON="${VENV_DIR}/bin/python")
 
 # Default: Execute 8 integration tests in parallel
 # Can be overridden with -DPARALLEL_FACTOR=<n> at configure time
