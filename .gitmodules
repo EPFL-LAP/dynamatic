@@ -13,3 +13,6 @@
 [submodule "circt"]
 	path = circt
 	url = https://github.com/llvm/circt.git
+[submodule "pyDynamatic"]
+	path = pyDynamatic
+	url = https://github.com/ETHZ-DYNAMO/pyDynamatic.git
