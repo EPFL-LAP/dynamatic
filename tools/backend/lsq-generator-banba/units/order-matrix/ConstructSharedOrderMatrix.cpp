@@ -7,7 +7,7 @@ void shared::OrderMatrixOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
   setModComment(getOperation(), ModComment);
-  setOutputFile(getOperation(), "order_matrix");
+  setSvFileSuffix(getOperation(), "order_matrix");
 
   ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
 

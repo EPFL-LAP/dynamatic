@@ -85,26 +85,25 @@ private:
 
 namespace banba {
 
-/// Returns the SystemVerilog file
-/// that the attribute "banba.output_file" of a Banba operation specifies.
+/// Returns the suffix of the SystemVerilog file of an operation.
 ///
-/// - 'op' is the Banba operation.
-/// - Without the attribute "banba.output_file" on 'op',
+/// - 'op' is the operation.
+/// - If a SystemVerilog file suffix has not been set for 'op',
 ///   the result is std::nullopt.
-std::optional<llvm::StringRef> getOutputFile(mlir::Operation *op);
+std::optional<llvm::StringRef> getSvFileSuffix(mlir::Operation *op);
 
-/// Specifies the SystemVerilog file of a unit,
-/// so that a large unit is printed into a file of its own.
-/// This function can only be called while a BanbaSugarScope is active.
+/// Specifies the suffix of the SystemVerilog file of an operation,
+/// so that a large operation is printed into a file of its own.
 ///
-/// - 'op' is the unit.
-/// - 'suffix' is the end of the name of the file.
-///   e.g. with 'suffix' "group_allocator" in the LSQ "lsq1",
-///        the file is "handshake_lsq1_group_allocator.sv"
-/// - Each unit inside 'op' is printed into the file of 'op',
-///   unless the unit inside 'op' specifies a file of its own.
-/// - The file is stored as the attribute "banba.output_file" of 'op'.
-void setOutputFile(mlir::Operation *op, llvm::StringRef suffix);
+/// - 'op' is the operation.
+/// - With 'svFileSuffix', we will later tell CIRCT to output
+///   the SystemVerilog for this operation
+///   to "handshake_lsq{N}_{svFileSuffix}.sv".
+/// - Each operation inside 'op' is printed into the file of 'op',
+///   unless the operation inside 'op' specifies a file of its own.
+/// - 'svFileSuffix' is stored
+///   as the attribute "banba.sv_file_suffix" of 'op'.
+void setSvFileSuffix(mlir::Operation *op, llvm::StringRef svFileSuffix);
 
 /// Stores a module comment on a unit.
 ///

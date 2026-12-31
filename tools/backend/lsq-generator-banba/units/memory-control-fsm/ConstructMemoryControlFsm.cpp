@@ -7,7 +7,6 @@ void MemoryControlFsmOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
   setModComment(getOperation(), ModComment);
-  setOutputFile(getOperation(), "memory_control_fsm");
 
   BanbaSugar::comment("---- Declaring the registers ----");
 

@@ -36,12 +36,20 @@ def BanbaConfig_ArchConfigAttr : AttrDef<BanbaConfig_Dialect, "ArchConfig"> {
     gaFifoDepth is the number of slots of the FIFO of the group allocator,
     which buffers the group_init handshake.
     When it is 0, the group allocator has no FIFO.
+
+    ldPortAddrFifoDepths, stPortAddrFifoDepths and stPortDataFifoDepths
+    are lists of FIFO depths for the load address ports,
+    the store address ports and the store data ports.
+    With a depth of 0, a port has no FIFO.
   }];
   let parameters = (ins
       "bool":$sharedQs,
       "unsigned":$ldQDepth,
       "unsigned":$stQDepth,
-      "unsigned":$gaFifoDepth);
+      "unsigned":$gaFifoDepth,
+      "DenseI32ArrayAttr":$ldPortAddrFifoDepths,
+      "DenseI32ArrayAttr":$stPortAddrFifoDepths,
+      "DenseI32ArrayAttr":$stPortDataFifoDepths);
   // Print each value together with its name
   let assemblyFormat = "`<` struct(params) `>`";
 
