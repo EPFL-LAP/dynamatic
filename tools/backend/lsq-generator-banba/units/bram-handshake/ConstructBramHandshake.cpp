@@ -7,7 +7,6 @@ void BramHandshakeOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
   setModComment(getOperation(), ModComment);
-  setOutputFile(getOperation(), "bram_handshake");
 
   driveRdReqReady(BanbaValue(1, 1));
   driveWrReqReady(BanbaValue(1, 1));

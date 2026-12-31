@@ -252,7 +252,7 @@ void shared::StAddrDispatcherOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
   setModComment(getOperation(), ModComment);
-  setOutputFile(getOperation(), "st_addr_dispatcher");
+  setSvFileSuffix(getOperation(), "st_addr_dispatcher");
 
   ArchConfigAttr archConfig = BanbaSugarScope::getArchConfig();
   KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();

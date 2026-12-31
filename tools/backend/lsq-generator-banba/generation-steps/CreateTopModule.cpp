@@ -123,22 +123,17 @@ addVariadicOutput(SmallVector<circt::hw::PortInfo> &ports, unsigned numElements,
 /// e.g. the "ctrl_<i>_valid" input ports
 ///      become 'group_init_valid' of the LSQ operation
 ///
-/// - 'topBody' is the block of the top hw.module.
-/// - 'blockArgIndices' stores the per-bit block arg indices
-///   (each bit in the N-bit integer
-///   corresponds to a block arg of the top hw.module).
-///   'blockArgIndices[i]' is the block arg index of bit i.
+/// - 'values' stores the N 1-bit values.
+///   'values[i]' is bit i of the N-bit integer.
 /// - The conversion differs based on whether N=1 or N>1.
-///   - With N=1, the single 1-bit block arg is already the 1-bit integer,
-///     and we return the block arg without a conversion.
+///   - With N=1, the single 1-bit value is already the 1-bit integer,
+///     and we return the value without a conversion.
 ///   - With N>1, we convert to the N-bit integer
-///     using a CIRCT comb.concat operation on the N 1-bit block args.
-static Value joinInputsToInt(OpBuilder &builder, Location loc, Block *topBody,
-                             ArrayRef<unsigned> blockArgIndices) {
+///     using a CIRCT comb.concat operation on the N 1-bit values.
+static Value joinInputsToInt(OpBuilder &builder, Location loc,
+                             ArrayRef<Value> values) {
   // comb.concat takes the most significant bit first.
-  SmallVector<Value> mostSignificantFirst;
-  for (unsigned blockArgIndex : llvm::reverse(blockArgIndices))
-    mostSignificantFirst.push_back(topBody->getArgument(blockArgIndex));
+  SmallVector<Value> mostSignificantFirst(values.rbegin(), values.rend());
 
   Value joined;
   if (mostSignificantFirst.size() == 1)
@@ -159,22 +154,22 @@ static Value joinInputsToInt(OpBuilder &builder, Location loc, Block *topBody,
 /// e.g. the "ldAddr_<i>" input ports
 ///      become 'ld_port_addr' of the LSQ operation
 ///
-/// - 'topBody' is the block of the top hw.module.
-/// - 'blockArgIndices' stores the per-element block arg indices
-///   (each element in the array
-///   corresponds to a block arg of the top hw.module).
-///   'blockArgIndices[i]' is the block arg index of element i.
+/// - 'values' stores the N W-bit values.
+///   'values[i]' is element i of the array.
 /// - We convert to the array
-///   using a CIRCT hw.array_create operation on the N W-bit block args.
-static Value joinInputsToArray(OpBuilder &builder, Location loc, Block *topBody,
-                               ArrayRef<unsigned> blockArgIndices) {
+///   using a CIRCT hw.array_create operation on the N W-bit values.
+/// - We use a CIRCT hw.wire operation
+///   to name the array 'name' in the SystemVerilog.
+static Value joinInputsToArray(OpBuilder &builder, Location loc,
+                               ArrayRef<Value> values, StringRef name) {
   // hw.array_create takes the element with the highest index first.
-  SmallVector<Value> highestIndexFirst;
-  for (unsigned blockArgIndex : llvm::reverse(blockArgIndices))
-    highestIndexFirst.push_back(topBody->getArgument(blockArgIndex));
+  SmallVector<Value> highestIndexFirst(values.rbegin(), values.rend());
 
-  return circt::hw::ArrayCreateOp::create(builder, loc, highestIndexFirst)
-      .getResult();
+  Value array =
+      circt::hw::ArrayCreateOp::create(builder, loc, highestIndexFirst)
+          .getResult();
+
+  return circt::hw::WireOp::create(builder, loc, array, name).getResult();
 }
 
 /// Banba uses an N-bit integer to represent an array of N 1-bit values,
@@ -324,19 +319,31 @@ OwningOpRef<ModuleOp> banba::createTopModule(ArchConfigAttr archConfig,
       builder, loc, builder.getStringAttr(kernelConfig.getName()),
       circt::hw::ModulePortInfo(ports));
 
+  setSvFileSuffix(topModule, "top");
+
   Block *topBody = topModule.getBodyBlock();
 
   // Set the builder insertion point
   // to the (currently operand-less) hw.output op of the hw.module.
   builder.setInsertionPoint(topBody->getTerminator());
 
-  // Short forms of 'joinInputsToInt' and 'joinInputsToArray',
-  // which pass 'builder', 'loc' and 'topBody'.
-  auto joinToInt = [&](ArrayRef<unsigned> blockArgIndices) {
-    return joinInputsToInt(builder, loc, topBody, blockArgIndices);
+  // 'inputIndicesToValues' converts the block arg indices of input ports
+  // to the MLIR values of the input ports.
+  auto inputIndicesToValues = [&](ArrayRef<unsigned> blockArgIndices) {
+    SmallVector<Value> values;
+    for (unsigned blockArgIndex : blockArgIndices)
+      values.push_back(topBody->getArgument(blockArgIndex));
+
+    return values;
   };
-  auto joinToArray = [&](ArrayRef<unsigned> blockArgIndices) {
-    return joinInputsToArray(builder, loc, topBody, blockArgIndices);
+
+  // Short forms of 'joinInputsToInt' and 'joinInputsToArray',
+  // which pass 'builder' and 'loc'.
+  auto joinToInt = [&](ArrayRef<Value> values) {
+    return joinInputsToInt(builder, loc, values);
+  };
+  auto joinToArray = [&](ArrayRef<Value> values, StringRef name) {
+    return joinInputsToArray(builder, loc, values, name);
   };
 
   // We create a placeholder of the expected type
@@ -375,7 +382,7 @@ OwningOpRef<ModuleOp> banba::createTopModule(ArchConfigAttr archConfig,
 
   bramHandshake.constructRegion();
 
-  Value groupInitValid = joinToInt(groupInitValidInputs);
+  Value groupInitValid = joinToInt(inputIndicesToValues(groupInitValidInputs));
 
   MemoryControlFsmOp memoryControlFsm = MemoryControlFsmOp::create(
       builder, loc,
@@ -395,14 +402,8 @@ OwningOpRef<ModuleOp> banba::createTopModule(ArchConfigAttr archConfig,
 
   lsqOp.driveGroupInitValid(groupInitValid);
 
-  lsqOp.driveLdPortAddr(joinToArray(ldPortAddrInputs));
-  lsqOp.driveLdPortAddrValid(joinToInt(ldPortAddrValidInputs));
-  lsqOp.driveLdPortDataReady(joinToInt(ldPortDataReadyInputs));
-
-  lsqOp.driveStPortAddr(joinToArray(stPortAddrInputs));
-  lsqOp.driveStPortAddrValid(joinToInt(stPortAddrValidInputs));
-  lsqOp.driveStPortData(joinToArray(stPortDataInputs));
-  lsqOp.driveStPortDataValid(joinToInt(stPortDataValidInputs));
+  lsqOp.driveLdPortDataReady(
+      joinToInt(inputIndicesToValues(ldPortDataReadyInputs)));
 
   lsqOp.driveRdReqReady(bramHandshake.getRdReqReady());
   lsqOp.driveRdRespValid(bramHandshake.getRdRespValid());
@@ -426,20 +427,119 @@ OwningOpRef<ModuleOp> banba::createTopModule(ArchConfigAttr archConfig,
     outputs[groupInitReadyOutputs[i]] =
         splitToOutput(lsqOp.getGroupInitReady(), i);
 
+  SmallVector<Value> ldPortAddrs;
+  SmallVector<Value> ldPortAddrValids;
+
   for (unsigned i = 0; i < numLdPorts; ++i) {
-    outputs[ldPortAddrReadyOutputs[i]] =
-        splitToOutput(lsqOp.getLdPortAddrReady(), i);
+    Value ldPortAddr = topBody->getArgument(ldPortAddrInputs[i]);
+    Value ldPortAddrValid = topBody->getArgument(ldPortAddrValidInputs[i]);
+    Value ldPortAddrReady = splitToOutput(lsqOp.getLdPortAddrReady(), i);
+
+    int32_t depth = archConfig.getLdPortAddrFifoDepths()[i];
+
+    if (depth == 0) {
+      ldPortAddrs.push_back(ldPortAddr);
+      ldPortAddrValids.push_back(ldPortAddrValid);
+      outputs[ldPortAddrReadyOutputs[i]] = ldPortAddrReady;
+    } else {
+      FifoBreakROp fifoBreakR =
+          FifoBreakROp::create(builder, loc,
+                               clk,             // clk
+                               rst,             // rst
+                               ldPortAddr,      // ins
+                               ldPortAddrValid, // ins_valid
+                               ldPortAddrReady, // outs_ready
+                               depth);          // depth
+
+      fifoBreakR.constructRegion();
+      setSvFileSuffix(fifoBreakR, "port_fifos");
+
+      ldPortAddrs.push_back(fifoBreakR.getOuts());
+      ldPortAddrValids.push_back(fifoBreakR.getOutsValid());
+      outputs[ldPortAddrReadyOutputs[i]] = fifoBreakR.getInsReady();
+    }
+  }
+
+  lsqOp.driveLdPortAddr(joinToArray(ldPortAddrs, "ld_port_addr"));
+  lsqOp.driveLdPortAddrValid(joinToInt(ldPortAddrValids));
+
+  for (unsigned i = 0; i < numLdPorts; ++i) {
     outputs[ldPortDataOutputs[i]] = splitToOutput(lsqOp.getLdPortData(), i);
     outputs[ldPortDataValidOutputs[i]] =
         splitToOutput(lsqOp.getLdPortDataValid(), i);
   }
 
+  SmallVector<Value> stPortAddrs;
+  SmallVector<Value> stPortAddrValids;
+
   for (unsigned i = 0; i < numStPorts; ++i) {
-    outputs[stPortAddrReadyOutputs[i]] =
-        splitToOutput(lsqOp.getStPortAddrReady(), i);
-    outputs[stPortDataReadyOutputs[i]] =
-        splitToOutput(lsqOp.getStPortDataReady(), i);
+    Value stPortAddr = topBody->getArgument(stPortAddrInputs[i]);
+    Value stPortAddrValid = topBody->getArgument(stPortAddrValidInputs[i]);
+    Value stPortAddrReady = splitToOutput(lsqOp.getStPortAddrReady(), i);
+
+    int32_t depth = archConfig.getStPortAddrFifoDepths()[i];
+
+    if (depth == 0) {
+      stPortAddrs.push_back(stPortAddr);
+      stPortAddrValids.push_back(stPortAddrValid);
+      outputs[stPortAddrReadyOutputs[i]] = stPortAddrReady;
+    } else {
+      FifoBreakROp fifoBreakR =
+          FifoBreakROp::create(builder, loc,
+                               clk,             // clk
+                               rst,             // rst
+                               stPortAddr,      // ins
+                               stPortAddrValid, // ins_valid
+                               stPortAddrReady, // outs_ready
+                               depth);          // depth
+
+      fifoBreakR.constructRegion();
+      setSvFileSuffix(fifoBreakR, "port_fifos");
+
+      stPortAddrs.push_back(fifoBreakR.getOuts());
+      stPortAddrValids.push_back(fifoBreakR.getOutsValid());
+      outputs[stPortAddrReadyOutputs[i]] = fifoBreakR.getInsReady();
+    }
   }
+
+  lsqOp.driveStPortAddr(joinToArray(stPortAddrs, "st_port_addr"));
+  lsqOp.driveStPortAddrValid(joinToInt(stPortAddrValids));
+
+  SmallVector<Value> stPortDatas;
+  SmallVector<Value> stPortDataValids;
+
+  for (unsigned i = 0; i < numStPorts; ++i) {
+    Value stPortData = topBody->getArgument(stPortDataInputs[i]);
+    Value stPortDataValid = topBody->getArgument(stPortDataValidInputs[i]);
+    Value stPortDataReady = splitToOutput(lsqOp.getStPortDataReady(), i);
+
+    int32_t depth = archConfig.getStPortDataFifoDepths()[i];
+
+    if (depth == 0) {
+      stPortDatas.push_back(stPortData);
+      stPortDataValids.push_back(stPortDataValid);
+      outputs[stPortDataReadyOutputs[i]] = stPortDataReady;
+    } else {
+      FifoBreakROp fifoBreakR =
+          FifoBreakROp::create(builder, loc,
+                               clk,             // clk
+                               rst,             // rst
+                               stPortData,      // ins
+                               stPortDataValid, // ins_valid
+                               stPortDataReady, // outs_ready
+                               depth);          // depth
+
+      fifoBreakR.constructRegion();
+      setSvFileSuffix(fifoBreakR, "port_fifos");
+
+      stPortDatas.push_back(fifoBreakR.getOuts());
+      stPortDataValids.push_back(fifoBreakR.getOutsValid());
+      outputs[stPortDataReadyOutputs[i]] = fifoBreakR.getInsReady();
+    }
+  }
+
+  lsqOp.driveStPortData(joinToArray(stPortDatas, "st_port_data"));
+  lsqOp.driveStPortDataValid(joinToInt(stPortDataValids));
 
   outputs[rdReqValidOutput] = lsqOp.getRdReqValid();
   outputs[rdReqAddrOutput] = lsqOp.getRdReqAddr();

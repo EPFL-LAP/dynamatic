@@ -7,7 +7,7 @@ void shared::LoadReturnOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
   setModComment(getOperation(), ModComment);
-  setOutputFile(getOperation(), "load_return");
+  setSvFileSuffix(getOperation(), "load_return");
 
   KernelConfigAttr kernelConfig = BanbaSugarScope::getKernelConfig();
   unsigned dataWidth = kernelConfig.getDataWidth();

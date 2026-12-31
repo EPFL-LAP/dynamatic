@@ -7,7 +7,7 @@ void shared::DependencyCheckOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
   setModComment(getOperation(), ModComment);
-  setOutputFile(getOperation(), "dependency_check");
+  setSvFileSuffix(getOperation(), "dependency_check");
 
   unsigned stQDepth = BanbaSugarScope::getArchConfig().getStQDepth();
 

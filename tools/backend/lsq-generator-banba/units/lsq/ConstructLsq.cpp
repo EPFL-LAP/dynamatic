@@ -6,6 +6,8 @@ using namespace banba;
 void LsqOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
+  setSvFileSuffix(getOperation(), "lsq");
+
   shared::GroupAllocatorOp groupAllocator =
       BanbaSugar::createOpFromConfig<shared::GroupAllocatorOp>();
 

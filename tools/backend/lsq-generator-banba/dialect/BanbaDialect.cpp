@@ -32,29 +32,26 @@ void BanbaDialect::initialize() {
 // Attributes
 //===----------------------------------------------------------------------===//
 
-/// We use the attribute "banba.output_file"
-/// to specify the SystemVerilog file to lower a Banba operation into.
-static constexpr llvm::StringLiteral outputFileAttrName = "banba.output_file";
+/// We use the attribute "banba.sv_file_suffix"
+/// to specify the suffix of the SystemVerilog file of an operation.
+static constexpr llvm::StringLiteral svFileSuffixAttrName =
+    "banba.sv_file_suffix";
 
-std::optional<llvm::StringRef> banba::getOutputFile(mlir::Operation *op) {
-  // 'getAttrOfType' returns a null attribute
-  // when 'op' has no attribute "banba.output_file".
-  auto fileAttr = op->getAttrOfType<mlir::StringAttr>(outputFileAttrName);
+std::optional<llvm::StringRef> banba::getSvFileSuffix(mlir::Operation *op) {
+  auto suffixAttr = op->getAttrOfType<mlir::StringAttr>(svFileSuffixAttrName);
 
+  // When 'op' has no attribute "banba.sv_file_suffix",
+  // 'getAttrOfType' returns a null attribute.
   // We return std::nullopt instead of the null attribute, just for clarity.
-  if (!fileAttr)
+  if (!suffixAttr)
     return std::nullopt;
 
-  return fileAttr.getValue();
+  return suffixAttr.getValue();
 }
 
-void banba::setOutputFile(mlir::Operation *op, llvm::StringRef suffix) {
-  llvm::StringRef lsqName = BanbaSugarScope::getKernelConfig().getLsqName();
-
-  std::string file = ("handshake_" + lsqName + "_" + suffix + ".sv").str();
-
+void banba::setSvFileSuffix(mlir::Operation *op, llvm::StringRef svFileSuffix) {
   Builder builder(op->getContext());
-  op->setAttr(outputFileAttrName, builder.getStringAttr(file));
+  op->setAttr(svFileSuffixAttrName, builder.getStringAttr(svFileSuffix));
 }
 
 /// We use the attribute "banba.mod_comment"

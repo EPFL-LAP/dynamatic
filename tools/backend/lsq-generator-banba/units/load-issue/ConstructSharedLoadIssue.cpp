@@ -7,7 +7,7 @@ void shared::LoadIssueOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
   setModComment(getOperation(), ModComment);
-  setOutputFile(getOperation(), "load_issue");
+  setSvFileSuffix(getOperation(), "load_issue");
 
   BanbaValue rdRespValid = getRdRespValid();
 

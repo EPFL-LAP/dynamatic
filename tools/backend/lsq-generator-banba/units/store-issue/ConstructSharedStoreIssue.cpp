@@ -7,7 +7,7 @@ void shared::StoreIssueOp::constructRegion() {
   BanbaSugarScope scope(getOperation());
 
   setModComment(getOperation(), ModComment);
-  setOutputFile(getOperation(), "store_issue");
+  setSvFileSuffix(getOperation(), "store_issue");
 
   BanbaSugar::comment("---- Deciding whether a store can be issued ----");
 

@@ -93,13 +93,21 @@ static std::string nameHWModule(Operation *op, StringRef lsqName,
   return baseName + "_" + std::to_string(index);
 }
 
-/// Stores the name of a SystemVerilog file on an operation,
-/// so that CIRCT exports the operation to the SystemVerilog file.
+/// Tells CIRCT to output the SystemVerilog for an operation
+/// to "handshake_{lsqName}_{svFileSuffix}.sv".
 ///
 /// - 'op' is the operation, e.g. a hw.module.
-/// - 'outputFile' is the name of the SystemVerilog file.
-/// - The name is stored as the attribute "output_file" of 'op'.
-static void setOutputFileInHW(Operation *op, StringRef outputFile) {
+/// - 'lsqName' is the name of the LSQ, e.g. "lsq1".
+/// - 'svFileSuffix' is the suffix of the SystemVerilog file.
+/// - CIRCT's export reads the attribute "output_file" of an operation
+///   to decide which SystemVerilog file the operation is output to.
+///   We therefore store the name of the SystemVerilog file
+///   as the attribute "output_file" of 'op'.
+static void setOutputFileInHW(Operation *op, StringRef lsqName,
+                              StringRef svFileSuffix) {
+  std::string outputFile =
+      ("handshake_" + lsqName + "_" + svFileSuffix + ".sv").str();
+
   // We use 'getFromFilename' to make an 'OutputFileAttr' from 'outputFile'.
   // 'OutputFileAttr' is the type of attribute that CIRCT's export reads.
   auto fileAttr =
@@ -116,8 +124,8 @@ static void setOutputFileInHW(Operation *op, StringRef outputFile) {
 ///   No operation is inside 'op' after this function.
 /// - 'modOp' is the module that the hw.module is created in.
 /// - 'moduleName' is the name of the hw.module.
-/// - 'outputFile' is the name of the SystemVerilog file
-///   that CIRCT exports the hw.module to.
+/// - 'lsqName' and 'svFileSuffix' specify the SystemVerilog file
+///   that CIRCT outputs the hw.module to: see 'setOutputFileInHW'.
 /// - The hw.module has an input port for each input of 'op',
 ///   and an output port for each output of 'op'.
 /// - If 'op' has a module comment,
@@ -127,7 +135,8 @@ static void setOutputFileInHW(Operation *op, StringRef outputFile) {
 static circt::hw::HWModuleOp createHWModule(OpBuilder &builder, ModuleOp modOp,
                                             ConstructsRegion op,
                                             StringRef moduleName,
-                                            StringRef outputFile) {
+                                            StringRef lsqName,
+                                            StringRef svFileSuffix) {
   Block *banbaBody = op.getBodyBlock();
   Location loc = op->getLoc();
 
@@ -140,8 +149,8 @@ static circt::hw::HWModuleOp createHWModule(OpBuilder &builder, ModuleOp modOp,
   // - We use sv.verbatim: CIRCT exports the text of a sv.verbatim unchanged.
   // - Each line of the module comment gets "// " at the start.
   //   An empty line becomes "//".
-  // - The sv.verbatim gets 'outputFile',
-  //   so that CIRCT exports the sv.verbatim
+  // - The sv.verbatim gets the SystemVerilog file of the hw.module,
+  //   so that CIRCT outputs the sv.verbatim
   //   into the same SystemVerilog file as the hw.module.
   // - We do not use the attribute "comment" of hw.module:
   //   CIRCT fails on an empty line in the attribute "comment".
@@ -157,7 +166,7 @@ static circt::hw::HWModuleOp createHWModule(OpBuilder &builder, ModuleOp modOp,
     }
 
     auto commentOp = circt::sv::VerbatimOp::create(builder, loc, comment);
-    setOutputFileInHW(commentOp, outputFile);
+    setOutputFileInHW(commentOp, lsqName, svFileSuffix);
   }
 
   // A hw.module with a port for each input and output of 'op'.
@@ -165,7 +174,7 @@ static circt::hw::HWModuleOp createHWModule(OpBuilder &builder, ModuleOp modOp,
       builder, loc, builder.getStringAttr(moduleName), makePortInfo(op));
   Block *hwModuleBody = hwMod.getBodyBlock();
 
-  setOutputFileInHW(hwMod, outputFile);
+  setOutputFileInHW(hwMod, lsqName, svFileSuffix);
 
   // - 'banbaOutput' is the banba.output that ends the block of 'op'.
   // - 'emptyHwOutput' is the hw.output
@@ -298,14 +307,14 @@ static void replacePlaceholdersWithZeros(OpBuilder &builder,
 ///   see 'nameHWModule'.
 /// - 'sharedModules' holds the hw.module of each shared module key
 ///   that a Banba operation was already converted with.
-/// - 'outputFile' is the SystemVerilog file that we lower 'op' into,
-///   unless 'op' specifies a different SystemVerilog file
-///   with "banba.output_file".
+/// - 'svFileSuffix' is the suffix of the SystemVerilog file
+///   that we lower 'op' into,
+///   unless 'op' specifies a different suffix with 'setSvFileSuffix'.
 static void
 handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
          StringRef lsqName, llvm::StringMap<unsigned> &counts,
          llvm::DenseMap<SharedModuleKey, circt::hw::HWModuleOp> &sharedModules,
-         StringRef outputFile) {
+         StringRef svFileSuffix) {
   std::optional<SharedModuleKey> key = getSharedModule(op);
 
   // If 'op' has a shared module key that already has a hw.module,
@@ -317,13 +326,12 @@ handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
 
     replaceWithInst(builder, op, hwMod, hwMod.getName(), lsqName);
   } else {
-    // If 'op' specifies a different SystemVerilog file,
-    // we lower 'op' into the SystemVerilog file of 'op'.
-    // Each Banba operation inside 'op' then gets the SystemVerilog file of
-    // 'op', unless the Banba operation inside 'op'
-    // specifies a different SystemVerilog file.
-    if (std::optional<StringRef> file = getOutputFile(op))
-      outputFile = *file;
+    // If 'op' specifies a different suffix,
+    // we lower 'op' into the SystemVerilog file with the suffix of 'op'.
+    // Each Banba operation inside 'op' then gets the suffix of 'op',
+    // unless the Banba operation inside 'op' specifies a different suffix.
+    if (std::optional<StringRef> suffix = getSvFileSuffix(op))
+      svFileSuffix = *suffix;
 
     // We convert each Banba operation inside 'op' before 'op'.
     // Each one is then a hw.instance inside 'op'
@@ -334,12 +342,12 @@ handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
     for (Operation &subOp : llvm::make_early_inc_range(*op.getBodyBlock()))
       if (auto subOpToLower = llvm::dyn_cast<ConstructsRegion>(&subOp))
         handleOp(builder, modOp, subOpToLower, lsqName, counts, sharedModules,
-                 outputFile);
+                 svFileSuffix);
 
     std::string moduleName = nameHWModule(op.getOperation(), lsqName, counts);
 
     circt::hw::HWModuleOp hwMod =
-        createHWModule(builder, modOp, op, moduleName, outputFile);
+        createHWModule(builder, modOp, op, moduleName, lsqName, svFileSuffix);
 
     replacePlaceholdersWithZeros(builder, hwMod);
 
@@ -356,11 +364,6 @@ handleOp(OpBuilder &builder, ModuleOp modOp, ConstructsRegion op,
 void banba::lowerToHw(ModuleOp modOp, StringRef lsqName) {
   OpBuilder builder(modOp.getContext());
 
-  // 'baseOutputFile' is the SystemVerilog file of each Banba operation
-  // that does not specify a SystemVerilog file.
-  // e.g. with 'lsqName' "lsq1", "handshake_lsq1.sv"
-  std::string baseOutputFile = ("handshake_" + lsqName + ".sv").str();
-
   llvm::StringMap<unsigned> counts;
   llvm::DenseMap<SharedModuleKey, circt::hw::HWModuleOp> sharedModules;
 
@@ -368,12 +371,16 @@ void banba::lowerToHw(ModuleOp modOp, StringRef lsqName) {
   // The top hw.module is the only operation in 'modOp'.
   auto topModule = cast<circt::hw::HWModuleOp>(&modOp.getBody()->front());
 
-  // The top hw.module goes to the SystemVerilog file of the LSQ.
-  setOutputFileInHW(topModule, baseOutputFile);
+  std::optional<StringRef> topSvFileSuffix = getSvFileSuffix(topModule);
+  assert(topSvFileSuffix && "lowerToHw assumes a SystemVerilog file suffix "
+                            "has been set for the top hw.module");
 
-  // The Banba operations are directly inside the top hw.module.
+  setOutputFileInHW(topModule, lsqName, *topSvFileSuffix);
+
+  // The SystemVerilog file suffix applies to all sub-operations,
+  // until a sub-operation specifies a different suffix.
   for (Operation &op : llvm::make_early_inc_range(*topModule.getBodyBlock()))
     if (auto banbaOp = llvm::dyn_cast<ConstructsRegion>(&op))
       handleOp(builder, modOp, banbaOp, lsqName, counts, sharedModules,
-               baseOutputFile);
+               *topSvFileSuffix);
 }
