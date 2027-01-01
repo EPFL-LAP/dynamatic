@@ -25,6 +25,7 @@
 #include "dynamatic/Transforms/BufferPlacement/FPGA24Buffers.h"
 #include "dynamatic/Transforms/BufferPlacement/FPL22Buffers.h"
 #include "dynamatic/Transforms/BufferPlacement/MAPBUFBuffers.h"
+#include "dynamatic/Transforms/BufferPlacement/SelectInputMILP.h"
 #include "dynamatic/Transforms/BufferPlacement/Utils/BufferingSupport.h"
 #include "dynamatic/Transforms/BufferPlacement/Utils/CFDFC.h"
 #include "dynamatic/Transforms/HandshakeMaterialize.h"
@@ -107,7 +108,8 @@ protected:
   /// `cfdfcs` vector with the extracted cycles. CFDFC identification works by
   /// iteratively solving MILPs until the MILP solution indicates that no
   /// "executable cycle" remains in the circuit.
-  LogicalResult getCFDFCs(FuncInfo &info, std::vector<CFDFC> &cfdfcs);
+  LogicalResult getCFDFCs(FuncInfo &info, const TimingDatabase &timingDB,
+                          std::vector<CFDFC> &cfdfcs);
 
   /// Computes an optimal buffer placement for a Handhsake function by solving
   /// a large MILP over the entire dataflow circuit represented by the
@@ -253,7 +255,7 @@ LogicalResult HandshakePlaceBuffersPass::placeUsingMILP() {
         (not info.archs.empty() or not cfgHasBackedge) &&
         "Sanity check failed: no BB edges -> CFG does not have any backedges");
 
-    if (cfgHasBackedge && failed(getCFDFCs(info, cfdfcs)))
+    if (cfgHasBackedge && failed(getCFDFCs(info, timingDB, cfdfcs)))
       return failure();
 
     // All extracted CFDFCs must be optimized
@@ -512,8 +514,10 @@ findBackwardChannelPerCyclicRegion(handshake::FuncOp funcOp) {
 
 } // namespace
 
-LogicalResult HandshakePlaceBuffersPass::getCFDFCs(FuncInfo &info,
-                                                   std::vector<CFDFC> &cfdfcs) {
+LogicalResult
+HandshakePlaceBuffersPass::getCFDFCs(FuncInfo &info,
+                                     const TimingDatabase &timingDB,
+                                     std::vector<CFDFC> &cfdfcs) {
   SmallVector<ArchBB> archsCopy(info.archs);
 
   auto solverKind = getSolverKind();
@@ -562,39 +566,52 @@ LogicalResult HandshakePlaceBuffersPass::getCFDFCs(FuncInfo &info,
                                       backwardChannels)
                    : CFDFC::create(info.funcOp, selectedArchs, numExecs);
 
-    // Collect all selects in the CFDFC
-    SmallVector<handshake::SelectOp> selects;
-    for (Operation *unit : cf.getUnits()) {
+    //===--------------------------------------------------------------------===//
+    // Select input selection
+    //===--------------------------------------------------------------------===//
+    bool CFContainsSelect = llvm::any_of(cf.getUnits(), [&](Operation *unit) {
       auto selOp = dyn_cast<handshake::SelectOp>(unit);
-      if (selOp && (cf.contains(selOp.getTrueValue()) ||
-                    cf.contains(selOp.getFalseValue())))
-        selects.push_back(selOp);
+      return selOp && (cf.contains(selOp.getTrueValue()) &&
+                       cf.contains(selOp.getFalseValue()));
+    });
+    if (!CFContainsSelect) {
+      cfdfcs.push_back(std::move(cf));
+      continue;
     }
 
-    if (selects.empty()) {
-      cfdfcs.push_back(std::move(cf));
-    } else {
-      // "Duplicate" this CFDFC in two, leaving one untouched but with 0 impact
-      // on TP (`cfCopy`), the other with one input edge deleted (`cf`)
-      std::optional<CFDFC> cfNoTP;
-      cfNoTP = cf.clone();
-      // Set `numExecs` to 0 so the copy has no impact on TP
-      cfNoTP->numExecs = 0;
+    // Copy of the CFDFC where every select acts as a join. It keeps the
+    // retiming constraints but has no impact on throughput.
+    CFDFC cfNoTP = cf.clone();
+    cfNoTP.numExecs = 0;
 
-      for (handshake::SelectOp selOp : selects)
-        /// TODO: The legacy implementation does not add any constraints here
-        /// for the input channel to select operations that is less frequently
-        /// executed. Temporarily, emulate the same behavior obtained from
-        /// passing our DOTs to the old buffer pass by assuming the "false"
-        /// input is always the least executed one
-        cf.removeChannel(selOp.getFalseValue());
-
-      // First we move `cf`, then the copy, such that the "complete" CFDFC has a
-      // lower index
-      cfdfcs.push_back(std::move(cf));
-      if (cfNoTP)
-        cfdfcs.push_back(std::move(*cfNoTP));
+    SmallVector<Value> ignoredInputs;
+    // TODO: [amos] We might want to doublecheck that the CFDFC actually does
+    // not have any cycle when th ebackedges are removed..
+    std::string selectLogPath =
+        dumpMILPModels ? "select_inputs" + std::to_string(cfdfcs.size()) : "";
+    SelectInputMILP selectMILP(solverKind, timeout, cf, timingDB, targetCP,
+                               selectLogPath);
+    if (!selectMILP.hasChoice()) {
+      // No choice affects a cycle, so keep the legacy behavior (keep the false
+      // inputs).
+      for (Operation *unit : cf.getUnits()) {
+        auto selOp = dyn_cast<handshake::SelectOp>(unit);
+        if (selOp && (cf.contains(selOp.getTrueValue()) &&
+                      cf.contains(selOp.getFalseValue())))
+          ignoredInputs.push_back(selOp.getFalseValue());
+      }
+    } else if (failed(selectMILP.optimize()) ||
+               failed(selectMILP.getResult(ignoredInputs))) {
+      return info.funcOp->emitError()
+             << "failed to choose the ignored select inputs";
     }
+
+    for (Value input : ignoredInputs)
+      cf.removeChannel(input);
+
+    // The CFDFC with ignored inputs goes first, so that it has a lower index.
+    cfdfcs.push_back(std::move(cf));
+    cfdfcs.push_back(std::move(cfNoTP));
   } while (!firstCFDFC);
 
   return success();
