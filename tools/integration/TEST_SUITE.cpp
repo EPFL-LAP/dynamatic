@@ -962,7 +962,8 @@ INSTANTIATE_TEST_SUITE_P(LSQSizingBenchmarks, LSQSizingFixture,
 INSTANTIATE_TEST_SUITE_P(BanbaBenchmarks, BanbaFixture,
     testing::Values(
       "histogram",
-      "gemver"
+      "gemver",
+      "polyn_mult"
     ),
     [](const auto &info) { return info.param; });
 

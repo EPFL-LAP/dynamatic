@@ -100,7 +100,7 @@ def BanbaConfig_KernelConfigAttr
       "unsigned":$dataWidth,
       "unsigned":$addrWidth,
       "unsigned":$numGroups,
-      "unsigned":$numLdPorts,
+      "unsigned":$numTopLdPorts,
       "unsigned":$numStPorts,
       "DenseI32ArrayAttr":$numLdsPerGroup,
       "DenseI32ArrayAttr":$numStsPerGroup,
@@ -112,6 +112,19 @@ def BanbaConfig_KernelConfigAttr
 
   // Values derived from the fields above
   let extraClassDeclaration = [{
+    /// The number of load ports of the LSQ operation.
+    ///
+    /// With no load connected to the LSQ,
+    /// the top hw.module has no load ports.
+    /// However, MLIR is annoying when an input or output
+    /// is only sometimes present.
+    /// We therefore still keep one load port on the LSQ operation,
+    /// with each input of that load port driven with 0,
+    /// rather than removing the load ports.
+    unsigned getNumLdPorts() const {
+      return std::max(1u, getNumTopLdPorts());
+    }
+
     /// The required bitwidth for the index of a load port.
     ///
     /// With a single load port, the port index is redundant,
