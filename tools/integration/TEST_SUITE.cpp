@@ -273,6 +273,25 @@ public:
               << " latency: " << cycles << " cycles" << std::endl;
   }
 
+  /// PyDynamatic-based tests write a "results.json" file in the output folder,
+  /// which contains the produced Quality of Results.
+  /// This function records the metrics contained in "results.json"
+  /// as GoogleTest properties.
+  void recordResults(const fs::path &resultsJson) const {
+    std::ifstream file(resultsJson);
+    ASSERT_TRUE(file.is_open()) << "Failed to open " << resultsJson;
+
+    nlohmann::json results = nlohmann::json::parse(file);
+
+    for (const auto &[name, value] : results.items()) {
+      // 'dump' writes the value as text, e.g. 1066 becomes "1066".
+      RecordProperty(name, value.dump());
+
+      std::cout << "[INFO] Benchmark " << GetParam() << " " << name << ": "
+                << value.dump() << std::endl;
+    }
+  }
+
   // Use the fixture name as the suffix of the outdir when we set
   // `--verbose-outdir`
   std::string getVerboseOutdirSuffix() const {
@@ -537,10 +556,40 @@ TEST_P(BanbaFixture, basic) {
 
   EXPECT_EQ(system(cmd.str().c_str()), 0);
 
-  int cycles = getSimulationTime(outputDir / "sim" / "report.txt");
+  recordResults(outputDir / "results.json");
+}
 
-  RecordProperty("cycles", std::to_string(cycles));
-  logPerformance(cycles);
+// Excluded from CI: the test also synthesizes the circuit with Vivado.
+TEST_P(BanbaFixture, synth_NoCI) {
+  fs::path dynamaticRoot = DYNAMATIC_ROOT;
+  fs::path python = DYNAMATIC_PYTHON;
+
+  fs::path script =
+      dynamaticRoot / "tools" / "integration" / "pydynamatic" / "banba_lsqs.py";
+
+  fs::path outputDir =
+      dynamaticRoot / "integration-test" / GetParam() / "out_banba_synth";
+
+  fs::create_directories(outputDir);
+
+  fs::path stdoutFile = outputDir / "dynamatic_out.txt";
+  fs::path stderrFile = outputDir / "dynamatic_err.txt";
+
+  std::ostringstream cmd;
+
+  // clang-format off
+  cmd << python << " " << script
+      << " --dynamatic-dir " << dynamaticRoot
+      << " --kernel-name " << GetParam()
+      << " --output-dir " << outputDir
+      << " --synth"
+      << " 1> " << stdoutFile
+      << " 2> " << stderrFile;
+  // clang-format on
+
+  EXPECT_EQ(system(cmd.str().c_str()), 0);
+
+  recordResults(outputDir / "results.json");
 }
 
 TEST_P(PythonLsqGeneratorFixture, basic) {
@@ -571,10 +620,40 @@ TEST_P(PythonLsqGeneratorFixture, basic) {
 
   EXPECT_EQ(system(cmd.str().c_str()), 0);
 
-  int cycles = getSimulationTime(outputDir / "sim" / "report.txt");
+  recordResults(outputDir / "results.json");
+}
 
-  RecordProperty("cycles", std::to_string(cycles));
-  logPerformance(cycles);
+// Excluded from CI: the test also synthesizes the circuit with Vivado.
+TEST_P(PythonLsqGeneratorFixture, synth_NoCI) {
+  fs::path dynamaticRoot = DYNAMATIC_ROOT;
+  fs::path python = DYNAMATIC_PYTHON;
+
+  fs::path script = dynamaticRoot / "tools" / "integration" / "pydynamatic" /
+                    "python_generator_lsqs.py";
+
+  fs::path outputDir = dynamaticRoot / "integration-test" / GetParam() /
+                       "out_python_lsq_generator_synth";
+
+  fs::create_directories(outputDir);
+
+  fs::path stdoutFile = outputDir / "dynamatic_out.txt";
+  fs::path stderrFile = outputDir / "dynamatic_err.txt";
+
+  std::ostringstream cmd;
+
+  // clang-format off
+  cmd << python << " " << script
+      << " --dynamatic-dir " << dynamaticRoot
+      << " --kernel-name " << GetParam()
+      << " --output-dir " << outputDir
+      << " --synth"
+      << " 1> " << stdoutFile
+      << " 2> " << stderrFile;
+  // clang-format on
+
+  EXPECT_EQ(system(cmd.str().c_str()), 0);
+
+  recordResults(outputDir / "results.json");
 }
 
 TEST_P(SpecFixture, spec) {

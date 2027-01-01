@@ -29,6 +29,7 @@ add_dynamatic_library(DynamaticTransforms
   HandshakeTreeHeightReduction.cpp
   HandshakeSetUnitImplAttributes.cpp
   HandshakeSetBanbaArch.cpp
+  HandshakeSetLSQDepths.cpp
 
   DEPENDS
   DynamaticTransformsPassIncGen
