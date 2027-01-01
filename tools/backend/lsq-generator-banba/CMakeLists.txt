@@ -29,7 +29,7 @@ add_mlir_library(BanbaDialect
   units/store-issue/ConstructSharedStoreIssue.cpp
   units/store-data-ready/ConstructSharedStoreDataReady.cpp
   units/memory-control-fsm/ConstructMemoryControlFsm.cpp
-  units/bram-handshake/ConstructBramHandshake.cpp
+  units/memory-handshake/ConstructMemoryHandshake.cpp
   generation-steps/LowerToHw.cpp
   generation-steps/CreateTopModule.cpp
 

@@ -219,11 +219,9 @@ static Value splitToOutputFromIntOrArray(OpBuilder &builder, Location loc,
   return part;
 }
 
-OwningOpRef<ModuleOp> banba::createTopModule(ArchConfigAttr archConfig,
-                                             KernelConfigAttr kernelConfig) {
-  assert(!kernelConfig.getConnectsToMC() &&
-         "an LSQ that connects to a memory controller is not supported yet");
-
+OwningOpRef<ModuleOp>
+banba::createTopModuleForBram(ArchConfigAttr archConfig,
+                              KernelConfigAttr kernelConfig) {
   MLIRContext *context = archConfig.getContext();
 
   OwningOpRef<ModuleOp> modOp = ModuleOp::create(UnknownLoc::get(context));
@@ -581,4 +579,367 @@ OwningOpRef<ModuleOp> banba::createTopModule(ArchConfigAttr archConfig,
   topBody->getTerminator()->setOperands(outputs);
 
   return modOp;
+}
+
+OwningOpRef<ModuleOp>
+banba::createTopModuleForMC(ArchConfigAttr archConfig,
+                            KernelConfigAttr kernelConfig) {
+  MLIRContext *context = archConfig.getContext();
+
+  OwningOpRef<ModuleOp> modOp = ModuleOp::create(UnknownLoc::get(context));
+
+  Types t(context);
+
+  // The ports have the names that Dynamatic's netlist connects to.
+  SmallVector<circt::hw::PortInfo> ports;
+  unsigned numInputs = 0;
+  unsigned numOutputs = 0;
+
+  unsigned clkInput = addInput(ports, "clk", t.Clock(), numInputs);
+  unsigned rstInput = addInput(ports, "rst", t.Int(1), numInputs);
+
+  unsigned numGroups = kernelConfig.getNumGroups();
+
+  SmallVector<unsigned> groupInitValidInputs = addVariadicInput(
+      ports, numGroups, "ctrl_", "_valid", t.Int(1), numInputs);
+  SmallVector<unsigned> groupInitReadyOutputs = addVariadicOutput(
+      ports, numGroups, "ctrl_", "_ready", t.Int(1), numOutputs);
+
+  unsigned numLdPorts = kernelConfig.getNumLdPorts();
+  unsigned addrWidth = kernelConfig.getAddrWidth();
+  unsigned dataWidth = kernelConfig.getDataWidth();
+
+  SmallVector<unsigned> ldPortAddrInputs = addVariadicInput(
+      ports, numLdPorts, "ldAddr_", "", t.Int(addrWidth), numInputs);
+  SmallVector<unsigned> ldPortAddrValidInputs = addVariadicInput(
+      ports, numLdPorts, "ldAddr_", "_valid", t.Int(1), numInputs);
+  SmallVector<unsigned> ldPortAddrReadyOutputs = addVariadicOutput(
+      ports, numLdPorts, "ldAddr_", "_ready", t.Int(1), numOutputs);
+
+  SmallVector<unsigned> ldPortDataOutputs = addVariadicOutput(
+      ports, numLdPorts, "ldData_", "", t.Int(dataWidth), numOutputs);
+  SmallVector<unsigned> ldPortDataValidOutputs = addVariadicOutput(
+      ports, numLdPorts, "ldData_", "_valid", t.Int(1), numOutputs);
+  SmallVector<unsigned> ldPortDataReadyInputs = addVariadicInput(
+      ports, numLdPorts, "ldData_", "_ready", t.Int(1), numInputs);
+
+  unsigned numStPorts = kernelConfig.getNumStPorts();
+
+  SmallVector<unsigned> stPortAddrInputs = addVariadicInput(
+      ports, numStPorts, "stAddr_", "", t.Int(addrWidth), numInputs);
+  SmallVector<unsigned> stPortAddrValidInputs = addVariadicInput(
+      ports, numStPorts, "stAddr_", "_valid", t.Int(1), numInputs);
+  SmallVector<unsigned> stPortAddrReadyOutputs = addVariadicOutput(
+      ports, numStPorts, "stAddr_", "_ready", t.Int(1), numOutputs);
+
+  SmallVector<unsigned> stPortDataInputs = addVariadicInput(
+      ports, numStPorts, "stData_", "", t.Int(dataWidth), numInputs);
+  SmallVector<unsigned> stPortDataValidInputs = addVariadicInput(
+      ports, numStPorts, "stData_", "_valid", t.Int(1), numInputs);
+  SmallVector<unsigned> stPortDataReadyOutputs = addVariadicOutput(
+      ports, numStPorts, "stData_", "_ready", t.Int(1), numOutputs);
+
+  // Connections to a memory controller.
+
+  unsigned rdReqAddrOutput =
+      addOutput(ports, "ldAddrToMC", t.Int(addrWidth), numOutputs);
+  unsigned rdReqValidOutput =
+      addOutput(ports, "ldAddrToMC_valid", t.Int(1), numOutputs);
+  unsigned rdReqReadyInput =
+      addInput(ports, "ldAddrToMC_ready", t.Int(1), numInputs);
+
+  unsigned rdRespDataInput =
+      addInput(ports, "ldDataFromMC", t.Int(dataWidth), numInputs);
+  unsigned rdRespValidInput =
+      addInput(ports, "ldDataFromMC_valid", t.Int(1), numInputs);
+  unsigned rdRespReadyOutput =
+      addOutput(ports, "ldDataFromMC_ready", t.Int(1), numOutputs);
+
+  unsigned wrReqAddrOutput =
+      addOutput(ports, "stAddrToMC", t.Int(addrWidth), numOutputs);
+  unsigned wrReqAddrValidOutput =
+      addOutput(ports, "stAddrToMC_valid", t.Int(1), numOutputs);
+  unsigned wrReqAddrReadyInput =
+      addInput(ports, "stAddrToMC_ready", t.Int(1), numInputs);
+
+  unsigned wrReqDataOutput =
+      addOutput(ports, "stDataToMC", t.Int(dataWidth), numOutputs);
+  unsigned wrReqDataValidOutput =
+      addOutput(ports, "stDataToMC_valid", t.Int(1), numOutputs);
+  unsigned wrReqDataReadyInput =
+      addInput(ports, "stDataToMC_ready", t.Int(1), numInputs);
+
+  OpBuilder builder(context);
+  builder.setInsertionPointToEnd(modOp->getBody());
+
+  Location loc = builder.getUnknownLoc();
+
+  circt::hw::HWModuleOp topModule = circt::hw::HWModuleOp::create(
+      builder, loc, builder.getStringAttr(kernelConfig.getName()),
+      circt::hw::ModulePortInfo(ports));
+
+  setSvFileSuffix(topModule, "top");
+
+  Block *topBody = topModule.getBodyBlock();
+
+  // Set the builder insertion point
+  // to the (currently operand-less) hw.output op of the hw.module.
+  builder.setInsertionPoint(topBody->getTerminator());
+
+  // 'inputIndicesToValues' converts the block arg indices of input ports
+  // to the MLIR values of the input ports.
+  auto inputIndicesToValues = [&](ArrayRef<unsigned> blockArgIndices) {
+    SmallVector<Value> values;
+    for (unsigned blockArgIndex : blockArgIndices)
+      values.push_back(topBody->getArgument(blockArgIndex));
+
+    return values;
+  };
+
+  // Short forms of 'joinInputsToInt' and 'joinInputsToArray',
+  // which pass 'builder' and 'loc'.
+  auto joinToInt = [&](ArrayRef<Value> values) {
+    return joinInputsToInt(builder, loc, values);
+  };
+  auto joinToArray = [&](ArrayRef<Value> values, StringRef name) {
+    return joinInputsToArray(builder, loc, values, name);
+  };
+
+  // We create a placeholder of the expected type
+  // for each input of the LSQ operation,
+  // so that the LSQ operation can be created before its inputs exist.
+  // The named drivers of the LSQ operation
+  // replace each placeholder with the value of the input.
+  SmallVector<Value> lsqPlaceholders;
+  for (Type type : LsqOp::getExpectedOperandTypes(archConfig, kernelConfig))
+    lsqPlaceholders.push_back(
+        PlaceholderOp::create(builder, loc, type).getValue());
+
+  // The LSQ op builder takes the two config attributes
+  // through a properties object.
+  LsqOp::Properties properties;
+  properties.arch = archConfig;
+  properties.kernel = kernelConfig;
+
+  LsqOp lsqOp = LsqOp::create(
+      builder, loc, LsqOp::getExpectedResultTypes(archConfig, kernelConfig),
+      lsqPlaceholders, properties);
+
+  lsqOp.constructRegion();
+
+  Value clk = topBody->getArgument(clkInput);
+  Value rst = topBody->getArgument(rstInput);
+
+  McHandshakeOp mcHandshake = McHandshakeOp::create(
+      builder, loc,
+      McHandshakeOp::getExpectedResultTypes(archConfig, kernelConfig),
+      clk,                                        // clk
+      rst,                                        // rst
+      lsqOp.getRdReqId(),                         // rd_req_id
+      lsqOp.getWrReqValid(),                      // wr_req_valid
+      topBody->getArgument(wrReqAddrReadyInput),  // wr_req_addr_ready
+      topBody->getArgument(wrReqDataReadyInput)); // wr_req_data_ready
+
+  mcHandshake.constructRegion();
+
+  lsqOp.driveClk(clk);
+  lsqOp.driveRst(rst);
+
+  lsqOp.driveGroupInitValid(
+      joinToInt(inputIndicesToValues(groupInitValidInputs)));
+
+  lsqOp.driveRdReqReady(topBody->getArgument(rdReqReadyInput));
+  lsqOp.driveRdRespValid(topBody->getArgument(rdRespValidInput));
+  lsqOp.driveRdRespId(mcHandshake.getRdRespId());
+  lsqOp.driveRdRespData(topBody->getArgument(rdRespDataInput));
+
+  lsqOp.driveWrReqReady(mcHandshake.getWrReqReady());
+  lsqOp.driveWrRespValid(mcHandshake.getWrRespValid());
+
+  // 'outputs' holds the value of each output port,
+  // at the position of the output port.
+  SmallVector<Value> outputs(numOutputs);
+
+  // Short form of 'splitToOutputFromIntOrArray',
+  // which passes 'builder' and 'loc'.
+  auto splitToOutput = [&](Value value, unsigned index) {
+    return splitToOutputFromIntOrArray(builder, loc, value, index);
+  };
+
+  for (unsigned i = 0; i < numGroups; ++i)
+    outputs[groupInitReadyOutputs[i]] =
+        splitToOutput(lsqOp.getGroupInitReady(), i);
+
+  SmallVector<Value> ldPortAddrs;
+  SmallVector<Value> ldPortAddrValids;
+
+  for (unsigned i = 0; i < numLdPorts; ++i) {
+    Value ldPortAddr = topBody->getArgument(ldPortAddrInputs[i]);
+    Value ldPortAddrValid = topBody->getArgument(ldPortAddrValidInputs[i]);
+    Value ldPortAddrReady = splitToOutput(lsqOp.getLdPortAddrReady(), i);
+
+    int32_t depth = archConfig.getLdPortAddrFifoDepths()[i];
+
+    if (depth == 0) {
+      ldPortAddrs.push_back(ldPortAddr);
+      ldPortAddrValids.push_back(ldPortAddrValid);
+      outputs[ldPortAddrReadyOutputs[i]] = ldPortAddrReady;
+    } else {
+      FifoBreakROp fifoBreakR =
+          FifoBreakROp::create(builder, loc,
+                               clk,             // clk
+                               rst,             // rst
+                               ldPortAddr,      // ins
+                               ldPortAddrValid, // ins_valid
+                               ldPortAddrReady, // outs_ready
+                               depth);          // depth
+
+      fifoBreakR.constructRegion();
+      setSvFileSuffix(fifoBreakR, "port_fifos");
+
+      ldPortAddrs.push_back(fifoBreakR.getOuts());
+      ldPortAddrValids.push_back(fifoBreakR.getOutsValid());
+      outputs[ldPortAddrReadyOutputs[i]] = fifoBreakR.getInsReady();
+    }
+  }
+
+  lsqOp.driveLdPortAddr(joinToArray(ldPortAddrs, "ld_port_addr"));
+  lsqOp.driveLdPortAddrValid(joinToInt(ldPortAddrValids));
+
+  SmallVector<Value> ldPortDataReadys;
+
+  for (unsigned i = 0; i < numLdPorts; ++i) {
+    Value ldPortData = splitToOutput(lsqOp.getLdPortData(), i);
+    Value ldPortDataValid = splitToOutput(lsqOp.getLdPortDataValid(), i);
+    Value ldPortDataReady = topBody->getArgument(ldPortDataReadyInputs[i]);
+
+    int32_t depth = archConfig.getLdPortDataFifoDepths()[i];
+
+    if (depth == 0) {
+      outputs[ldPortDataOutputs[i]] = ldPortData;
+      outputs[ldPortDataValidOutputs[i]] = ldPortDataValid;
+      ldPortDataReadys.push_back(ldPortDataReady);
+    } else {
+      FifoBreakROp fifoBreakR =
+          FifoBreakROp::create(builder, loc,
+                               clk,             // clk
+                               rst,             // rst
+                               ldPortData,      // ins
+                               ldPortDataValid, // ins_valid
+                               ldPortDataReady, // outs_ready
+                               depth);          // depth
+
+      fifoBreakR.constructRegion();
+      setSvFileSuffix(fifoBreakR, "port_fifos");
+
+      outputs[ldPortDataOutputs[i]] = fifoBreakR.getOuts();
+      outputs[ldPortDataValidOutputs[i]] = fifoBreakR.getOutsValid();
+      ldPortDataReadys.push_back(fifoBreakR.getInsReady());
+    }
+  }
+
+  lsqOp.driveLdPortDataReady(joinToInt(ldPortDataReadys));
+
+  SmallVector<Value> stPortAddrs;
+  SmallVector<Value> stPortAddrValids;
+
+  for (unsigned i = 0; i < numStPorts; ++i) {
+    Value stPortAddr = topBody->getArgument(stPortAddrInputs[i]);
+    Value stPortAddrValid = topBody->getArgument(stPortAddrValidInputs[i]);
+    Value stPortAddrReady = splitToOutput(lsqOp.getStPortAddrReady(), i);
+
+    int32_t depth = archConfig.getStPortAddrFifoDepths()[i];
+
+    if (depth == 0) {
+      stPortAddrs.push_back(stPortAddr);
+      stPortAddrValids.push_back(stPortAddrValid);
+      outputs[stPortAddrReadyOutputs[i]] = stPortAddrReady;
+    } else {
+      FifoBreakROp fifoBreakR =
+          FifoBreakROp::create(builder, loc,
+                               clk,             // clk
+                               rst,             // rst
+                               stPortAddr,      // ins
+                               stPortAddrValid, // ins_valid
+                               stPortAddrReady, // outs_ready
+                               depth);          // depth
+
+      fifoBreakR.constructRegion();
+      setSvFileSuffix(fifoBreakR, "port_fifos");
+
+      stPortAddrs.push_back(fifoBreakR.getOuts());
+      stPortAddrValids.push_back(fifoBreakR.getOutsValid());
+      outputs[stPortAddrReadyOutputs[i]] = fifoBreakR.getInsReady();
+    }
+  }
+
+  lsqOp.driveStPortAddr(joinToArray(stPortAddrs, "st_port_addr"));
+  lsqOp.driveStPortAddrValid(joinToInt(stPortAddrValids));
+
+  SmallVector<Value> stPortDatas;
+  SmallVector<Value> stPortDataValids;
+
+  for (unsigned i = 0; i < numStPorts; ++i) {
+    Value stPortData = topBody->getArgument(stPortDataInputs[i]);
+    Value stPortDataValid = topBody->getArgument(stPortDataValidInputs[i]);
+    Value stPortDataReady = splitToOutput(lsqOp.getStPortDataReady(), i);
+
+    int32_t depth = archConfig.getStPortDataFifoDepths()[i];
+
+    if (depth == 0) {
+      stPortDatas.push_back(stPortData);
+      stPortDataValids.push_back(stPortDataValid);
+      outputs[stPortDataReadyOutputs[i]] = stPortDataReady;
+    } else {
+      FifoBreakROp fifoBreakR =
+          FifoBreakROp::create(builder, loc,
+                               clk,             // clk
+                               rst,             // rst
+                               stPortData,      // ins
+                               stPortDataValid, // ins_valid
+                               stPortDataReady, // outs_ready
+                               depth);          // depth
+
+      fifoBreakR.constructRegion();
+      setSvFileSuffix(fifoBreakR, "port_fifos");
+
+      stPortDatas.push_back(fifoBreakR.getOuts());
+      stPortDataValids.push_back(fifoBreakR.getOutsValid());
+      outputs[stPortDataReadyOutputs[i]] = fifoBreakR.getInsReady();
+    }
+  }
+
+  lsqOp.driveStPortData(joinToArray(stPortDatas, "st_port_data"));
+  lsqOp.driveStPortDataValid(joinToInt(stPortDataValids));
+
+  outputs[rdReqAddrOutput] = lsqOp.getRdReqAddr();
+  outputs[rdReqValidOutput] = lsqOp.getRdReqValid();
+
+  outputs[rdRespReadyOutput] = lsqOp.getRdRespReady();
+
+  // The memory controller takes the address and the data of a write request
+  // on two separate channels.
+  // Both channels carry the valid of the write request.
+  outputs[wrReqAddrOutput] = lsqOp.getWrReqAddr();
+  outputs[wrReqAddrValidOutput] = lsqOp.getWrReqValid();
+
+  outputs[wrReqDataOutput] = lsqOp.getWrReqData();
+  outputs[wrReqDataValidOutput] = lsqOp.getWrReqValid();
+
+  // The hw.output of 'topBody' takes 'outputs' as its inputs.
+  topBody->getTerminator()->setOperands(outputs);
+
+  return modOp;
+}
+
+OwningOpRef<ModuleOp> banba::createTopModule(ArchConfigAttr archConfig,
+                                             KernelConfigAttr kernelConfig) {
+  // An LSQ connects either to an elastic memory controller
+  // or to an inelastic BRAM.
+  // The interface of the top hw.module differs
+  // depending on what the LSQ is connected to.
+  if (kernelConfig.getConnectsToMC())
+    return createTopModuleForMC(archConfig, kernelConfig);
+  else
+    return createTopModuleForBram(archConfig, kernelConfig);
 }

@@ -30,6 +30,28 @@ KERNELS = {
             ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
     ],
+    "gemver": [
+        {
+            ARRAY_NAME: "x",
+            LD_Q_DEPTH: 2,
+            ST_Q_DEPTH: 9,
+            GA_FIFO_DEPTH: 3,
+            LD_PORT_ADDR_FIFO_DEPTHS: [0, 2, 0],
+            LD_PORT_DATA_FIFO_DEPTHS: [0, 0, 4],
+            ST_PORT_ADDR_FIFO_DEPTHS: [0, 3],
+            ST_PORT_DATA_FIFO_DEPTHS: [0, 6],
+        },
+        {
+            ARRAY_NAME: "a",
+            LD_Q_DEPTH: 2,
+            ST_Q_DEPTH: 4,
+            GA_FIFO_DEPTH: 6,
+            LD_PORT_ADDR_FIFO_DEPTHS: [3, 0],
+            LD_PORT_DATA_FIFO_DEPTHS: [0, 0],
+            ST_PORT_ADDR_FIFO_DEPTHS: [0],
+            ST_PORT_DATA_FIFO_DEPTHS: [0],
+        },
+    ],
 }
 
 
