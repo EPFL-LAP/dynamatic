@@ -52,6 +52,18 @@ KERNELS = {
             ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
     ],
+    "polyn_mult": [
+        {
+            ARRAY_NAME: "out",
+            LD_Q_DEPTH: 2,
+            ST_Q_DEPTH: 4,
+            GA_FIFO_DEPTH: 6,
+            LD_PORT_ADDR_FIFO_DEPTHS: [],
+            LD_PORT_DATA_FIFO_DEPTHS: [],
+            ST_PORT_ADDR_FIFO_DEPTHS: [0, 5, 7],
+            ST_PORT_DATA_FIFO_DEPTHS: [0, 0, 2],
+        },
+    ],
 }
 
 

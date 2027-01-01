@@ -243,23 +243,23 @@ banba::createTopModuleForBram(ArchConfigAttr archConfig,
   SmallVector<unsigned> groupInitReadyOutputs = addVariadicOutput(
       ports, numGroups, "ctrl_", "_ready", t.Int(1), numOutputs);
 
-  unsigned numLdPorts = kernelConfig.getNumLdPorts();
+  unsigned numTopLdPorts = kernelConfig.getNumTopLdPorts();
   unsigned addrWidth = kernelConfig.getAddrWidth();
   unsigned dataWidth = kernelConfig.getDataWidth();
 
   SmallVector<unsigned> ldPortAddrInputs = addVariadicInput(
-      ports, numLdPorts, "ldAddr_", "", t.Int(addrWidth), numInputs);
+      ports, numTopLdPorts, "ldAddr_", "", t.Int(addrWidth), numInputs);
   SmallVector<unsigned> ldPortAddrValidInputs = addVariadicInput(
-      ports, numLdPorts, "ldAddr_", "_valid", t.Int(1), numInputs);
+      ports, numTopLdPorts, "ldAddr_", "_valid", t.Int(1), numInputs);
   SmallVector<unsigned> ldPortAddrReadyOutputs = addVariadicOutput(
-      ports, numLdPorts, "ldAddr_", "_ready", t.Int(1), numOutputs);
+      ports, numTopLdPorts, "ldAddr_", "_ready", t.Int(1), numOutputs);
 
   SmallVector<unsigned> ldPortDataOutputs = addVariadicOutput(
-      ports, numLdPorts, "ldData_", "", t.Int(dataWidth), numOutputs);
+      ports, numTopLdPorts, "ldData_", "", t.Int(dataWidth), numOutputs);
   SmallVector<unsigned> ldPortDataValidOutputs = addVariadicOutput(
-      ports, numLdPorts, "ldData_", "_valid", t.Int(1), numOutputs);
+      ports, numTopLdPorts, "ldData_", "_valid", t.Int(1), numOutputs);
   SmallVector<unsigned> ldPortDataReadyInputs = addVariadicInput(
-      ports, numLdPorts, "ldData_", "_ready", t.Int(1), numInputs);
+      ports, numTopLdPorts, "ldData_", "_ready", t.Int(1), numInputs);
 
   unsigned numStPorts = kernelConfig.getNumStPorts();
 
@@ -344,6 +344,13 @@ banba::createTopModuleForBram(ArchConfigAttr archConfig,
     return joinInputsToArray(builder, loc, values, name);
   };
 
+  // 'getCirctZero' creates a constant 0 of 'bitwidth' bits,
+  // as a CIRCT hw.constant operation.
+  auto getCirctZero = [&](unsigned bitwidth) {
+    return circt::hw::ConstantOp::create(builder, loc, APInt(bitwidth, 0))
+        .getResult();
+  };
+
   // We create a placeholder of the expected type
   // for each input of the LSQ operation,
   // so that the LSQ operation can be created before its inputs exist.
@@ -425,7 +432,7 @@ banba::createTopModuleForBram(ArchConfigAttr archConfig,
   SmallVector<Value> ldPortAddrs;
   SmallVector<Value> ldPortAddrValids;
 
-  for (unsigned i = 0; i < numLdPorts; ++i) {
+  for (unsigned i = 0; i < numTopLdPorts; ++i) {
     Value ldPortAddr = topBody->getArgument(ldPortAddrInputs[i]);
     Value ldPortAddrValid = topBody->getArgument(ldPortAddrValidInputs[i]);
     Value ldPortAddrReady = splitToOutput(lsqOp.getLdPortAddrReady(), i);
@@ -455,12 +462,20 @@ banba::createTopModuleForBram(ArchConfigAttr archConfig,
     }
   }
 
+  // With no load connected to the LSQ,
+  // the LSQ operation still has one load port.
+  // We drive each input of that load port with 0.
+  if (numTopLdPorts == 0) {
+    ldPortAddrs.push_back(getCirctZero(addrWidth));
+    ldPortAddrValids.push_back(getCirctZero(1));
+  }
+
   lsqOp.driveLdPortAddr(joinToArray(ldPortAddrs, "ld_port_addr"));
   lsqOp.driveLdPortAddrValid(joinToInt(ldPortAddrValids));
 
   SmallVector<Value> ldPortDataReadys;
 
-  for (unsigned i = 0; i < numLdPorts; ++i) {
+  for (unsigned i = 0; i < numTopLdPorts; ++i) {
     Value ldPortData = splitToOutput(lsqOp.getLdPortData(), i);
     Value ldPortDataValid = splitToOutput(lsqOp.getLdPortDataValid(), i);
     Value ldPortDataReady = topBody->getArgument(ldPortDataReadyInputs[i]);
@@ -489,6 +504,12 @@ banba::createTopModuleForBram(ArchConfigAttr archConfig,
       ldPortDataReadys.push_back(fifoBreakR.getInsReady());
     }
   }
+
+  // With no load connected to the LSQ,
+  // the LSQ operation still has one load port.
+  // We drive the data ready of that load port with 0.
+  if (numTopLdPorts == 0)
+    ldPortDataReadys.push_back(getCirctZero(1));
 
   lsqOp.driveLdPortDataReady(joinToInt(ldPortDataReadys));
 
@@ -605,23 +626,23 @@ banba::createTopModuleForMC(ArchConfigAttr archConfig,
   SmallVector<unsigned> groupInitReadyOutputs = addVariadicOutput(
       ports, numGroups, "ctrl_", "_ready", t.Int(1), numOutputs);
 
-  unsigned numLdPorts = kernelConfig.getNumLdPorts();
+  unsigned numTopLdPorts = kernelConfig.getNumTopLdPorts();
   unsigned addrWidth = kernelConfig.getAddrWidth();
   unsigned dataWidth = kernelConfig.getDataWidth();
 
   SmallVector<unsigned> ldPortAddrInputs = addVariadicInput(
-      ports, numLdPorts, "ldAddr_", "", t.Int(addrWidth), numInputs);
+      ports, numTopLdPorts, "ldAddr_", "", t.Int(addrWidth), numInputs);
   SmallVector<unsigned> ldPortAddrValidInputs = addVariadicInput(
-      ports, numLdPorts, "ldAddr_", "_valid", t.Int(1), numInputs);
+      ports, numTopLdPorts, "ldAddr_", "_valid", t.Int(1), numInputs);
   SmallVector<unsigned> ldPortAddrReadyOutputs = addVariadicOutput(
-      ports, numLdPorts, "ldAddr_", "_ready", t.Int(1), numOutputs);
+      ports, numTopLdPorts, "ldAddr_", "_ready", t.Int(1), numOutputs);
 
   SmallVector<unsigned> ldPortDataOutputs = addVariadicOutput(
-      ports, numLdPorts, "ldData_", "", t.Int(dataWidth), numOutputs);
+      ports, numTopLdPorts, "ldData_", "", t.Int(dataWidth), numOutputs);
   SmallVector<unsigned> ldPortDataValidOutputs = addVariadicOutput(
-      ports, numLdPorts, "ldData_", "_valid", t.Int(1), numOutputs);
+      ports, numTopLdPorts, "ldData_", "_valid", t.Int(1), numOutputs);
   SmallVector<unsigned> ldPortDataReadyInputs = addVariadicInput(
-      ports, numLdPorts, "ldData_", "_ready", t.Int(1), numInputs);
+      ports, numTopLdPorts, "ldData_", "_ready", t.Int(1), numInputs);
 
   unsigned numStPorts = kernelConfig.getNumStPorts();
 
@@ -705,6 +726,13 @@ banba::createTopModuleForMC(ArchConfigAttr archConfig,
     return joinInputsToArray(builder, loc, values, name);
   };
 
+  // 'getCirctZero' creates a constant 0 of 'bitwidth' bits,
+  // as a CIRCT hw.constant operation.
+  auto getCirctZero = [&](unsigned bitwidth) {
+    return circt::hw::ConstantOp::create(builder, loc, APInt(bitwidth, 0))
+        .getResult();
+  };
+
   // We create a placeholder of the expected type
   // for each input of the LSQ operation,
   // so that the LSQ operation can be created before its inputs exist.
@@ -773,7 +801,7 @@ banba::createTopModuleForMC(ArchConfigAttr archConfig,
   SmallVector<Value> ldPortAddrs;
   SmallVector<Value> ldPortAddrValids;
 
-  for (unsigned i = 0; i < numLdPorts; ++i) {
+  for (unsigned i = 0; i < numTopLdPorts; ++i) {
     Value ldPortAddr = topBody->getArgument(ldPortAddrInputs[i]);
     Value ldPortAddrValid = topBody->getArgument(ldPortAddrValidInputs[i]);
     Value ldPortAddrReady = splitToOutput(lsqOp.getLdPortAddrReady(), i);
@@ -803,12 +831,20 @@ banba::createTopModuleForMC(ArchConfigAttr archConfig,
     }
   }
 
+  // With no load connected to the LSQ,
+  // the LSQ operation still has one load port.
+  // We drive each input of that load port with 0.
+  if (numTopLdPorts == 0) {
+    ldPortAddrs.push_back(getCirctZero(addrWidth));
+    ldPortAddrValids.push_back(getCirctZero(1));
+  }
+
   lsqOp.driveLdPortAddr(joinToArray(ldPortAddrs, "ld_port_addr"));
   lsqOp.driveLdPortAddrValid(joinToInt(ldPortAddrValids));
 
   SmallVector<Value> ldPortDataReadys;
 
-  for (unsigned i = 0; i < numLdPorts; ++i) {
+  for (unsigned i = 0; i < numTopLdPorts; ++i) {
     Value ldPortData = splitToOutput(lsqOp.getLdPortData(), i);
     Value ldPortDataValid = splitToOutput(lsqOp.getLdPortDataValid(), i);
     Value ldPortDataReady = topBody->getArgument(ldPortDataReadyInputs[i]);
@@ -837,6 +873,12 @@ banba::createTopModuleForMC(ArchConfigAttr archConfig,
       ldPortDataReadys.push_back(fifoBreakR.getInsReady());
     }
   }
+
+  // With no load connected to the LSQ,
+  // the LSQ operation still has one load port.
+  // We drive the data ready of that load port with 0.
+  if (numTopLdPorts == 0)
+    ldPortDataReadys.push_back(getCirctZero(1));
 
   lsqOp.driveLdPortDataReady(joinToInt(ldPortDataReadys));
 

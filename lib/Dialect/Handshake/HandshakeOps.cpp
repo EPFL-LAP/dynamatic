@@ -1448,7 +1448,7 @@ LSQOp::buildBanbaKernelConfig(StringRef rtlUnitName) {
       /*dataWidth=*/ports.dataWidth,
       /*addrWidth=*/ports.addrWidth,
       /*numGroups=*/getGroups().size(),
-      /*numLdPorts=*/getLdAddr().size(),
+      /*numTopLdPorts=*/getLdAddr().size(),
       /*numStPorts=*/getStAddr().size(),
       /*numLdsPerGroup=*/toArray(getNumAccessesPerGroup(MemAccessKind::Load)),
       /*numStsPerGroup=*/toArray(getNumAccessesPerGroup(MemAccessKind::Store)),
