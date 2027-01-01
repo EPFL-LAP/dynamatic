@@ -961,7 +961,8 @@ INSTANTIATE_TEST_SUITE_P(LSQSizingBenchmarks, LSQSizingFixture,
 
 INSTANTIATE_TEST_SUITE_P(BanbaBenchmarks, BanbaFixture,
     testing::Values(
-      "histogram"
+      "histogram",
+      "gemver"
     ),
     [](const auto &info) { return info.param; });
 

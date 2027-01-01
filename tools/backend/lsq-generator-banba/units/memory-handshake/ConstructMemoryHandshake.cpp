@@ -43,3 +43,35 @@ void BramHandshakeOp::constructRegion() {
   driveRdRespId(rdRespIdReg.getValue());
   driveWrRespValid(wrRespValidReg.getValue());
 }
+
+void McHandshakeOp::constructRegion() {
+  BanbaSugarScope scope(getOperation());
+
+  setModComment(getOperation(), ModComment);
+
+  unsigned ldPortIdxWidth =
+      BanbaSugarScope::getKernelConfig().getLdPortIdxWidth();
+
+  BanbaReg rdRespIdReg =
+      BanbaSugar::createReg(getClk(),                      // clk
+                            getRst(),                      // rst
+                            BanbaValue(0, ldPortIdxWidth), // resetValue
+                            "rd_resp_id");                 // name
+  rdRespIdReg.driveNext(getRdReqId());
+
+  BanbaValue wrReqReady = getWrReqAddrReady() & getWrReqDataReady();
+
+  BanbaSugar::comment({"A write request is accepted",
+                       "when wr_req_valid and wr_req_ready are both 1."});
+
+  BanbaReg wrRespValidReg =
+      BanbaSugar::createReg(getClk(),         // clk
+                            getRst(),         // rst
+                            BanbaValue(0, 1), // resetValue
+                            "wr_resp_valid"); // name
+  wrRespValidReg.driveNext(getWrReqValid() & wrReqReady);
+
+  driveRdRespId(rdRespIdReg.getValue());
+  driveWrReqReady(wrReqReady);
+  driveWrRespValid(wrRespValidReg.getValue());
+}
