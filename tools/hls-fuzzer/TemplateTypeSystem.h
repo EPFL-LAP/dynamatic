@@ -181,6 +181,15 @@ public:
     return transferFns<ast::LocalVariableDeclarationStatement>();
   }
 
+  TransferFnArray<ast::BreakStatement> getBreakStatementTransferFns() override {
+    return transferFns<ast::BreakStatement>();
+  }
+
+  TransferFnArray<ast::ContinueStatement>
+  getContinueStatementTransferFns() override {
+    return transferFns<ast::ContinueStatement>();
+  }
+
   bool discardScalarType(const ast::ScalarType &scalarType,
                          const TypingContext &context) {
     return terminal(scalarType, context);
@@ -275,6 +284,14 @@ public:
 
   bool discardLocalVariableDeclarationStatement(const TypingContext &context) {
     return nonTerminal<ast::LocalVariableDeclarationStatement>(context);
+  }
+
+  bool discardBreakStatement(const TypingContext &context) {
+    return nonTerminal<ast::BreakStatement>(context);
+  }
+
+  bool discardContinueStatement(const TypingContext &context) {
+    return nonTerminal<ast::ContinueStatement>(context);
   }
 
   ProbabilityTable<AbstractTypeSystem::ExpressionKey>

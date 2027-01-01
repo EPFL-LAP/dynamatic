@@ -128,6 +128,16 @@ ast::operator<<(llvm::raw_ostream &os,
 }
 
 llvm::raw_ostream &ast::operator<<(llvm::raw_ostream &os,
+                                   const BreakStatement &breakStatement) {
+  return os << "break;";
+}
+
+llvm::raw_ostream &ast::operator<<(llvm::raw_ostream &os,
+                                   const ContinueStatement &continueStatement) {
+  return os << "continue;";
+}
+
+llvm::raw_ostream &ast::operator<<(llvm::raw_ostream &os,
                                    const ScalarParameter &parameter) {
 
   return os << parameter.getDataType() << " " << parameter.getName();

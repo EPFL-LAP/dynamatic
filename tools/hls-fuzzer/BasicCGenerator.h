@@ -8,6 +8,7 @@
 
 #include "llvm/ADT/ScopeExit.h"
 
+#include <llvm/ADT/STLExtras.h>
 #include <optional>
 
 namespace dynamatic::gen {
@@ -120,22 +121,46 @@ private:
       std::pair<ast::LocalVariableDeclarationStatement, OpaqueContext>>
   generateLocalVariableDeclarationStatement(OpaqueContext &&context);
 
+  std::optional<std::pair<ast::BreakStatement, OpaqueContext>>
+  generateBreakStatement(OpaqueContext &&context);
+
+  std::optional<std::pair<ast::ContinueStatement, OpaqueContext>>
+  generateContinueStatement(OpaqueContext &&context);
+
+  enum class ScopeType { Function, Loop, IfElse };
+  struct Scope {
+    ScopeType type;
+    std::vector<ast::ScalarParameter> variables;
+  };
+
   Randomly &random;
   std::optional<ast::ReturnType> maybeReturnType;
   std::vector<ast::ScalarParameter> scalarParameters;
-  std::vector<std::vector<ast::ScalarParameter>> localVariableStack;
+  std::vector<Scope> localVariableStack;
   std::vector<ast::ArrayParameter> arrayParameters;
   std::size_t varCounter = 0;
   AbstractTypeSystem &typeSystem;
   OpaqueContext entryContext;
 
-  [[nodiscard]] auto pushNewScope() {
-    localVariableStack.emplace_back();
+  [[nodiscard]] auto pushNewScope(ScopeType type) {
+    localVariableStack.push_back(Scope{type, {}});
     return llvm::scope_exit([&] { localVariableStack.pop_back(); });
   }
 
   void addVariable(ast::ScalarType type, std::string name) {
-    localVariableStack.back().emplace_back(std::move(type), std::move(name));
+    localVariableStack.back().variables.emplace_back(std::move(type),
+                                                     std::move(name));
+  }
+
+  bool isInsideLoop() const {
+    return llvm::any_of(localVariableStack, [](const Scope &scope) {
+      return scope.type == ScopeType::Loop;
+    });
+  }
+
+  bool isDirectlyInsideIfElse() const {
+    return !localVariableStack.empty() &&
+           localVariableStack.back().type == ScopeType::IfElse;
   }
 
   template <typename ASTNode>

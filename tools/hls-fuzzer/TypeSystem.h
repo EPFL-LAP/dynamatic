@@ -949,6 +949,16 @@ public:
   virtual TransferFnArray<ast::LocalVariableDeclarationStatement>
   getLocalVariableDeclarationStatementTransferFns() = 0;
 
+  virtual bool discardBreakStatementOpaque(const OpaqueContext &context) = 0;
+
+  virtual TransferFnArray<ast::BreakStatement>
+  getBreakStatementTransferFns() = 0;
+
+  virtual bool discardContinueStatementOpaque(const OpaqueContext &context) = 0;
+
+  virtual TransferFnArray<ast::ContinueStatement>
+  getContinueStatementTransferFns() = 0;
+
   using ExpressionKey =
       std::variant<ast::Constant::Tag, ast::CastExpression::Tag,
                    ast::Variable::Tag, ast::ArrayReadExpression::Tag,
@@ -966,6 +976,7 @@ public:
   using StatementKey =
       std::variant<ast::StructuredForStatement::Tag, ast::IfElseStatement::Tag,
                    ast::LocalVariableDeclarationStatement::Tag,
+                   ast::BreakStatement::Tag, ast::ContinueStatement::Tag,
                    ast::ArrayAssignmentStatement::Tag,
                    ast::ScalarAssignmentStatement::Tag>;
 
@@ -1409,6 +1420,19 @@ public:
     };
   }
 
+  static bool discardBreakStatement(const TypingContext &) { return false; }
+
+  TransferFnArray<ast::BreakStatement> getBreakStatementTransferFns() override {
+    return /*output=*/defaultOutputFn<ast::BreakStatement>();
+  }
+
+  static bool discardContinueStatement(const TypingContext &) { return false; }
+
+  TransferFnArray<ast::ContinueStatement>
+  getContinueStatementTransferFns() override {
+    return /*output=*/defaultOutputFn<ast::ContinueStatement>();
+  }
+
   static ProbabilityTable<ExpressionKey>
   getExpressionProbabilityTable(const TypingContext &) {
     return {};
@@ -1524,6 +1548,14 @@ public:
         context.cast<TypingContext>());
   }
 
+  bool discardBreakStatementOpaque(const OpaqueContext &context) final {
+    return self().discardBreakStatement(context.cast<TypingContext>());
+  }
+
+  bool discardContinueStatementOpaque(const OpaqueContext &context) final {
+    return self().discardContinueStatement(context.cast<TypingContext>());
+  }
+
   ProbabilityTable<ExpressionKey>
   getExpressionProbabilityTableOpaque(const OpaqueContext &context) final {
     return self().getExpressionProbabilityTable(context.cast<TypingContext>());
@@ -1618,6 +1650,12 @@ public:
     else if constexpr (std::is_same_v<ASTNode,
                                       ast::LocalVariableDeclarationStatement>)
       return target.Target::getLocalVariableDeclarationStatementTransferFns(
+          std::forward<Args>(args)...);
+    else if constexpr (std::is_same_v<ASTNode, ast::BreakStatement>)
+      return target.Target::getBreakStatementTransferFns(
+          std::forward<Args>(args)...);
+    else if constexpr (std::is_same_v<ASTNode, ast::ContinueStatement>)
+      return target.Target::getContinueStatementTransferFns(
           std::forward<Args>(args)...);
     else {
       static_assert(sizeof(ASTNode) == 0,
@@ -1715,6 +1753,12 @@ public:
     else if constexpr (std::is_same_v<ASTNode,
                                       ast::LocalVariableDeclarationStatement>)
       return target.Target::discardLocalVariableDeclarationStatement(
+          context, std::forward<Args>(args)...);
+    else if constexpr (std::is_same_v<ASTNode, ast::BreakStatement>)
+      return target.Target::discardBreakStatement(context,
+                                                  std::forward<Args>(args)...);
+    else if constexpr (std::is_same_v<ASTNode, ast::ContinueStatement>)
+      return target.Target::discardContinueStatement(
           context, std::forward<Args>(args)...);
     else {
       static_assert(sizeof(ASTNode) == 0,
