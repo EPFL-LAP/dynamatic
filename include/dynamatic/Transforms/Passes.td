@@ -410,6 +410,29 @@ def HandshakeSetBanbaArch : Pass<
                            "banba_config::BanbaConfigDialect"];
 }
 
+def HandshakeSetLSQDepths : Pass<
+  "handshake-set-lsq-depths",
+  "handshake::FuncOp"
+> {
+  let summary = "Sets the queue depths of an LSQ";
+  let description = [{
+    Sets the load queue depth and the store queue depth
+    of the LSQ of the specified array,
+    overwriting the depths that are already in the IR.
+  }];
+  let options = [
+    Option<"array", "array", "std::string", "",
+           "Name of the array which the LSQ is connected to. "
+           "For an array which is declared inside the kernel, "
+           "`array` is the name of the RAM operation of the array.">,
+    Option<"loadQueueDepth", "load-queue-depth", "unsigned", "",
+           "Depth of the load queue of the LSQ">,
+    Option<"storeQueueDepth", "store-queue-depth", "unsigned", "",
+           "Depth of the store queue of the LSQ">
+  ];
+  let dependentDialects = ["handshake::HandshakeDialect"];
+}
+
 def HandshakeMarkBLIFImpl : Pass<"handshake-mark-blif-impl"> {
   let summary = "Sets the BLIF file path for each Handshake operation.";
   let description = [{

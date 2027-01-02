@@ -3,7 +3,11 @@ import sys
 from pathlib import Path
 
 from pydynamatic.compile.blocks import get_banba_arch_pass
-from pydynamatic.flows import fpl22_banba_to_sim
+from pydynamatic.flows import fpl22_banba_to_sim, fpl22_banba_to_synth
+from pydynamatic.collate_results import (
+    collate_and_write_post_sim_results,
+    collate_and_write_post_synth_results,
+)
 from pydynamatic.utils.paths import Paths
 
 ARRAY_NAME = "array_name"
@@ -24,7 +28,7 @@ KERNELS = {
             LD_Q_DEPTH: 2,
             ST_Q_DEPTH: 10,
             GA_FIFO_DEPTH: 0,
-            LD_PORT_ADDR_FIFO_DEPTHS: [1],
+            LD_PORT_ADDR_FIFO_DEPTHS: [0],
             LD_PORT_DATA_FIFO_DEPTHS: [0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0],
             ST_PORT_DATA_FIFO_DEPTHS: [0],
@@ -34,7 +38,7 @@ KERNELS = {
         {
             ARRAY_NAME: "a",
             LD_Q_DEPTH: 3,
-            ST_Q_DEPTH: 5,
+            ST_Q_DEPTH: 4,
             GA_FIFO_DEPTH: 0,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 2],
@@ -46,19 +50,19 @@ KERNELS = {
         {
             ARRAY_NAME: "x",
             LD_Q_DEPTH: 2,
-            ST_Q_DEPTH: 9,
-            GA_FIFO_DEPTH: 3,
-            LD_PORT_ADDR_FIFO_DEPTHS: [0, 2, 0],
+            ST_Q_DEPTH: 2,
+            GA_FIFO_DEPTH: 2,
+            LD_PORT_ADDR_FIFO_DEPTHS: [0, 0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0, 4],
-            ST_PORT_ADDR_FIFO_DEPTHS: [0, 3],
-            ST_PORT_DATA_FIFO_DEPTHS: [0, 6],
+            ST_PORT_ADDR_FIFO_DEPTHS: [0, 0],
+            ST_PORT_DATA_FIFO_DEPTHS: [0, 0],
         },
         {
             ARRAY_NAME: "a",
             LD_Q_DEPTH: 2,
             ST_Q_DEPTH: 4,
-            GA_FIFO_DEPTH: 6,
-            LD_PORT_ADDR_FIFO_DEPTHS: [3, 0],
+            GA_FIFO_DEPTH: 5,
+            LD_PORT_ADDR_FIFO_DEPTHS: [0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0],
             ST_PORT_DATA_FIFO_DEPTHS: [0],
@@ -72,8 +76,8 @@ KERNELS = {
             GA_FIFO_DEPTH: 6,
             LD_PORT_ADDR_FIFO_DEPTHS: [],
             LD_PORT_DATA_FIFO_DEPTHS: [],
-            ST_PORT_ADDR_FIFO_DEPTHS: [0, 5, 7],
-            ST_PORT_DATA_FIFO_DEPTHS: [0, 0, 2],
+            ST_PORT_ADDR_FIFO_DEPTHS: [0, 4, 6],
+            ST_PORT_DATA_FIFO_DEPTHS: [0, 0, 0],
         },
     ],
     "matrix_power": [
@@ -93,7 +97,7 @@ KERNELS = {
             ARRAY_NAME: "a",
             LD_Q_DEPTH: 3,
             ST_Q_DEPTH: 5,
-            GA_FIFO_DEPTH: 1,
+            GA_FIFO_DEPTH: 0,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [3, 0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0],
@@ -107,7 +111,7 @@ KERNELS = {
             ST_Q_DEPTH: 5,
             GA_FIFO_DEPTH: 5,
             LD_PORT_ADDR_FIFO_DEPTHS: [3],
-            LD_PORT_DATA_FIFO_DEPTHS: [2],
+            LD_PORT_DATA_FIFO_DEPTHS: [0],
             ST_PORT_ADDR_FIFO_DEPTHS: [4],
             ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
@@ -128,11 +132,11 @@ KERNELS = {
         {
             ARRAY_NAME: "y",
             LD_Q_DEPTH: 2,
-            ST_Q_DEPTH: 5,
-            GA_FIFO_DEPTH: 5,
+            ST_Q_DEPTH: 4,
+            GA_FIFO_DEPTH: 6,
             LD_PORT_ADDR_FIFO_DEPTHS: [3],
             LD_PORT_DATA_FIFO_DEPTHS: [2],
-            ST_PORT_ADDR_FIFO_DEPTHS: [5],
+            ST_PORT_ADDR_FIFO_DEPTHS: [6],
             ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
     ],
@@ -140,11 +144,11 @@ KERNELS = {
         {
             ARRAY_NAME: "y",
             LD_Q_DEPTH: 2,
-            ST_Q_DEPTH: 11,
-            GA_FIFO_DEPTH: 8,
-            LD_PORT_ADDR_FIFO_DEPTHS: [1],
-            LD_PORT_DATA_FIFO_DEPTHS: [5],
-            ST_PORT_ADDR_FIFO_DEPTHS: [7],
+            ST_Q_DEPTH: 5,
+            GA_FIFO_DEPTH: 9,
+            LD_PORT_ADDR_FIFO_DEPTHS: [3],
+            LD_PORT_DATA_FIFO_DEPTHS: [1],
+            ST_PORT_ADDR_FIFO_DEPTHS: [8],
             ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
     ],
@@ -152,11 +156,11 @@ KERNELS = {
         {
             ARRAY_NAME: "C",
             LD_Q_DEPTH: 2,
-            ST_Q_DEPTH: 8,
-            GA_FIFO_DEPTH: 6,
-            LD_PORT_ADDR_FIFO_DEPTHS: [3, 0],
+            ST_Q_DEPTH: 2,
+            GA_FIFO_DEPTH: 2,
+            LD_PORT_ADDR_FIFO_DEPTHS: [0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0],
-            ST_PORT_ADDR_FIFO_DEPTHS: [4, 0],
+            ST_PORT_ADDR_FIFO_DEPTHS: [1, 0],
             ST_PORT_DATA_FIFO_DEPTHS: [0, 0],
         },
     ],
@@ -164,7 +168,7 @@ KERNELS = {
         {
             ARRAY_NAME: "C",
             LD_Q_DEPTH: 2,
-            ST_Q_DEPTH: 7,
+            ST_Q_DEPTH: 2,
             GA_FIFO_DEPTH: 0,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0],
@@ -176,8 +180,8 @@ KERNELS = {
         {
             ARRAY_NAME: "A_prime",
             LD_Q_DEPTH: 2,
-            ST_Q_DEPTH: 4,
-            GA_FIFO_DEPTH: 0,
+            ST_Q_DEPTH: 2,
+            GA_FIFO_DEPTH: 1,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0],
@@ -187,10 +191,10 @@ KERNELS = {
             ARRAY_NAME: "P",
             LD_Q_DEPTH: 3,
             ST_Q_DEPTH: 3,
-            GA_FIFO_DEPTH: 5,
+            GA_FIFO_DEPTH: 1,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0, 0],
-            ST_PORT_ADDR_FIFO_DEPTHS: [4, 0, 0],
+            ST_PORT_ADDR_FIFO_DEPTHS: [0, 0, 0],
             ST_PORT_DATA_FIFO_DEPTHS: [0, 0, 0],
         },
         {
@@ -210,8 +214,8 @@ KERNELS = {
             GA_FIFO_DEPTH: 1,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0],
-            ST_PORT_ADDR_FIFO_DEPTHS: [1, 0],
-            ST_PORT_DATA_FIFO_DEPTHS: [1, 0],
+            ST_PORT_ADDR_FIFO_DEPTHS: [0, 0],
+            ST_PORT_DATA_FIFO_DEPTHS: [0, 0],
         },
     ],
     "jacobi_1d_imper": [
@@ -219,21 +223,21 @@ KERNELS = {
             ARRAY_NAME: "B",
             LD_Q_DEPTH: 2,
             ST_Q_DEPTH: 2,
-            GA_FIFO_DEPTH: 3,
-            LD_PORT_ADDR_FIFO_DEPTHS: [3],
+            GA_FIFO_DEPTH: 0,
+            LD_PORT_ADDR_FIFO_DEPTHS: [0],
             LD_PORT_DATA_FIFO_DEPTHS: [0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0],
             ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
         {
             ARRAY_NAME: "A",
-            LD_Q_DEPTH: 6,
-            ST_Q_DEPTH: 7,
+            LD_Q_DEPTH: 4,
+            ST_Q_DEPTH: 4,
             GA_FIFO_DEPTH: 0,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0, 0],
             ST_PORT_ADDR_FIFO_DEPTHS: [2],
-            ST_PORT_DATA_FIFO_DEPTHS: [2],
+            ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
     ],
     "insertion_sort": [
@@ -252,21 +256,21 @@ KERNELS = {
         {
             ARRAY_NAME: "x",
             LD_Q_DEPTH: 2,
-            ST_Q_DEPTH: 11,
+            ST_Q_DEPTH: 2,
             GA_FIFO_DEPTH: 0,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0, 0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0, 0],
-            ST_PORT_DATA_FIFO_DEPTHS: [0, 1],
+            ST_PORT_DATA_FIFO_DEPTHS: [0, 0],
         },
         {
             ARRAY_NAME: "A",
             LD_Q_DEPTH: 2,
-            ST_Q_DEPTH: 15,
-            GA_FIFO_DEPTH: 4,
+            ST_Q_DEPTH: 4,
+            GA_FIFO_DEPTH: 13,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0],
-            ST_PORT_ADDR_FIFO_DEPTHS: [0],
+            ST_PORT_ADDR_FIFO_DEPTHS: [10],
             ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
     ],
@@ -287,7 +291,7 @@ KERNELS = {
             ARRAY_NAME: "vertices",
             LD_Q_DEPTH: 2,
             ST_Q_DEPTH: 3,
-            GA_FIFO_DEPTH: 1,
+            GA_FIFO_DEPTH: 0,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0, 0],
@@ -313,7 +317,7 @@ KERNELS = {
             ST_Q_DEPTH: 2,
             GA_FIFO_DEPTH: 0,
             LD_PORT_ADDR_FIFO_DEPTHS: [0],
-            LD_PORT_DATA_FIFO_DEPTHS: [2],
+            LD_PORT_DATA_FIFO_DEPTHS: [0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0],
             ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
@@ -391,9 +395,9 @@ KERNELS = {
             ARRAY_NAME: "mean",
             LD_Q_DEPTH: 2,
             ST_Q_DEPTH: 2,
-            GA_FIFO_DEPTH: 2,
+            GA_FIFO_DEPTH: 0,
             LD_PORT_ADDR_FIFO_DEPTHS: [0],
-            LD_PORT_DATA_FIFO_DEPTHS: [2],
+            LD_PORT_DATA_FIFO_DEPTHS: [0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0],
             ST_PORT_DATA_FIFO_DEPTHS: [0],
         },
@@ -410,8 +414,8 @@ KERNELS = {
         {
             ARRAY_NAME: "data",
             LD_Q_DEPTH: 3,
-            ST_Q_DEPTH: 4,
-            GA_FIFO_DEPTH: 3,
+            ST_Q_DEPTH: 2,
+            GA_FIFO_DEPTH: 0,
             LD_PORT_ADDR_FIFO_DEPTHS: [0, 0, 0],
             LD_PORT_DATA_FIFO_DEPTHS: [0, 0, 0],
             ST_PORT_ADDR_FIFO_DEPTHS: [0],
@@ -439,6 +443,11 @@ def main():
         type=Path,
         required=True,
         help="absolute path of the output folder",
+    )
+    parser.add_argument(
+        "--synth",
+        action="store_true",
+        help="also synthesize the circuit with Vivado",
     )
     args = parser.parse_args()
 
@@ -468,12 +477,24 @@ def main():
         )
 
     try:
-        fpl22_banba_to_sim(
-            paths,
-            args.kernel_name,
-            CLOCK_PERIOD,
-            banba_arch_passes,
-        )
+        if args.synth:
+            fpl22_banba_to_synth(
+                paths,
+                args.kernel_name,
+                CLOCK_PERIOD,
+                banba_arch_passes,
+            )
+
+            collate_and_write_post_synth_results(paths)
+        else:
+            fpl22_banba_to_sim(
+                paths,
+                args.kernel_name,
+                CLOCK_PERIOD,
+                banba_arch_passes,
+            )
+
+            collate_and_write_post_sim_results(paths)
 
     except Exception as error:
         print(error)
