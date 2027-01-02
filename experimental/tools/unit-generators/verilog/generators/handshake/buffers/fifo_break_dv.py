@@ -9,7 +9,7 @@ def generate_fifo_break_dv(name, params):
     if num_slots == 1:
         return generate_one_slot_break_dv(name, params)
     elif bitwidth == 0:
-        return _generate_fifo_break_dv_dataless(name, num_slots)
+        return _generate_fifo_break_dv_dataless(name, {"num_slots": num_slots})
     else:
         return _generate_fifo_break_dv(name, {"num_slots": num_slots, "bitwidth": bitwidth})
 
