@@ -234,6 +234,9 @@ void FPL22BuffersBase::addUnitMixedPathConstraints(Operation *unit,
         // There is a path between every valid input pin and the data output
         // pin
         double vd = unitModel ? unitModel->validToData : 0.0;
+        // Check if it is a merge with only one input, in which case vd = 0
+        if (mergeOp->getNumOperands() == 1)
+          vd = 0.0;
         Pin output(mergeOp.getResult(), SignalType::DATA);
         for (Value oprd : mergeOp->getOperands())
           constraints.emplace_back(Pin(oprd, SignalType::VALID), output, vd);
